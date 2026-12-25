@@ -1,0 +1,124 @@
+name: "Deploy GAS Sheets (Manual)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_group:
+        description: "GAS target group"
+        required: true
+        type: choice
+        default: people
+        options:
+          - people
+          - bank
+      target:
+        description: "Apps Script deployment target"
+        required: true
+        type: choice
+        default: Tuấn
+        options:
+          - Tuấn
+          - Lâm
+          - My
+          - Thảo
+          - MBB
+          - VIB
+          - VPB
+          - ALL
+      script_id:
+        description: "Optional script ID override for a single target"
+        required: false
+        type: string
+      deployment_id:
+        description: "Optional deployment ID override for a single target"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy GAS v40
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TARGET_GROUP: ${{ inputs.target_group }}
+      TARGET: ${{ inputs.target }}
+      INPUT_SCRIPT_ID: ${{ inputs.script_id || '' }}
+      INPUT_DEPLOYMENT_ID: ${{ inputs.deployment_id || '' }}
+      GAS_TUAN_SCRIPT_ID: ${{ vars.GAS_TUAN_SCRIPT_ID || secrets.GAS_TUAN_SCRIPT_ID }}
+      GAS_TUAN_DEPLOYMENT_ID: ${{ vars.GAS_TUAN_DEPLOYMENT_ID || secrets.GAS_TUAN_DEPLOYMENT_ID }}
+      GAS_LAM_SCRIPT_ID: ${{ vars.GAS_LAM_SCRIPT_ID || secrets.GAS_LAM_SCRIPT_ID }}
+      GAS_LAM_DEPLOYMENT_ID: ${{ vars.GAS_LAM_DEPLOYMENT_ID || secrets.GAS_LAM_DEPLOYMENT_ID }}
+      GAS_MY_SCRIPT_ID: ${{ vars.GAS_MY_SCRIPT_ID || secrets.GAS_MY_SCRIPT_ID }}
+      GAS_MY_DEPLOYMENT_ID: ${{ vars.GAS_MY_DEPLOYMENT_ID || secrets.GAS_MY_DEPLOYMENT_ID }}
+      GAS_THOA_SCRIPT_ID: ${{ vars.GAS_THOA_SCRIPT_ID || secrets.GAS_THOA_SCRIPT_ID }}
+      GAS_THOA_DEPLOYMENT_ID: ${{ vars.GAS_THOA_DEPLOYMENT_ID || secrets.GAS_THOA_DEPLOYMENT_ID }}
+      GAS_MBB_SCRIPT_ID: ${{ vars.GAS_MBB_SCRIPT_ID || secrets.GAS_MBB_SCRIPT_ID }}
+      GAS_MBB_DEPLOYMENT_ID: ${{ vars.GAS_MBB_DEPLOYMENT_ID || secrets.GAS_MBB_DEPLOYMENT_ID }}
+      GAS_VIB_SCRIPT_ID: ${{ vars.GAS_VIB_SCRIPT_ID || secrets.GAS_VIB_SCRIPT_ID }}
+      GAS_VIB_DEPLOYMENT_ID: ${{ vars.GAS_VIB_DEPLOYMENT_ID || secrets.GAS_VIB_DEPLOYMENT_ID }}
+      GAS_VPB_SCRIPT_ID: ${{ vars.GAS_VPB_SCRIPT_ID || secrets.GAS_VPB_SCRIPT_ID }}
+      GAS_VPB_DEPLOYMENT_ID: ${{ vars.GAS_VPB_DEPLOYMENT_ID || secrets.GAS_VPB_DEPLOYMENT_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install clasp locally
+        run: npm install --no-save @google/clasp@3.4.1
+
+      - name: Resolve targets
+        id: targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$TARGET_GROUP" == "bank" ]]; then
+            case "$TARGET" in
+              MBB|VIB|VPB) DEPLOY_LIST="$TARGET" ;;
+              ALL) DEPLOY_LIST="MBB VIB VPB" ;;
+              *) echo "::error::Invalid bank target: $TARGET"; exit 1 ;;
+            esac
+          else
+            case "$TARGET" in
+              Tuấn|Lâm|My|Thảo) DEPLOY_LIST="$TARGET" ;;
+              ALL) DEPLOY_LIST="Tuấn Lâm My Thảo" ;;
+              *) echo "::error::Invalid people target: $TARGET"; exit 1 ;;
+            esac
+          fi
+          echo "deploy_list=$DEPLOY_LIST" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy selected targets
+        shell: bash
+        env:
+          DEPLOY_LIST: ${{ steps.targets.outputs.deploy_list }}
+          GITHUB_SHA: ${{ github.sha }}
+          CLASP_CREDENTIALS_JSON: ${{ secrets.CLASP_CREDENTIALS_JSON }}
+        run: |
+          set -euo pipefail
+          for target in $DEPLOY_LIST; do
+            case "$target" in
+              Tuấn) script_id="${GAS_TUAN_SCRIPT_ID:-}"; deployment_id="${GAS_TUAN_DEPLOYMENT_ID:-}" ;;
+              Lâm) script_id="${GAS_LAM_SCRIPT_ID:-}"; deployment_id="${GAS_LAM_DEPLOYMENT_ID:-}" ;;
+              My) script_id="${GAS_MY_SCRIPT_ID:-}"; deployment_id="${GAS_MY_DEPLOYMENT_ID:-}" ;;
+              Thảo) script_id="${GAS_THOA_SCRIPT_ID:-}"; deployment_id="${GAS_THOA_DEPLOYMENT_ID:-}" ;;
+              MBB) script_id="${GAS_MBB_SCRIPT_ID:-}"; deployment_id="${GAS_MBB_DEPLOYMENT_ID:-}" ;;
+              VIB) script_id="${GAS_VIB_SCRIPT_ID:-}"; deployment_id="${GAS_VIB_DEPLOYMENT_ID:-}" ;;
+              VPB) script_id="${GAS_VPB_SCRIPT_ID:-}"; deployment_id="${GAS_VPB_DEPLOYMENT_ID:-}" ;;
+            esac
+            if [[ "$DEPLOY_LIST" != *" "* && -n "${INPUT_SCRIPT_ID:-}" ]]; then
+              script_id="$INPUT_SCRIPT_ID"
+            fi
+            if [[ "$DEPLOY_LIST" != *" "* && -n "${INPUT_DEPLOYMENT_ID:-}" ]]; then
+              deployment_id="$INPUT_DEPLOYMENT_ID"
+            fi
+            if [[ -z "$script_id" || -z "$deployment_id" ]]; then
+              echo "::error::Missing script_id or deployment_id for $target."
+              exit 1
+            fi
+            bash apps/sheets-gas/deploy.sh "$target" "$script_id" "$deployment_id" "$GITHUB_SHA"
+          done

@@ -13,6 +13,7 @@
   "dependencies": {
     "@agent-wealth/db": "workspace:*",
     "@agent-wealth/domain": "workspace:*",
+    "@agent-wealth/integrations": "workspace:*",
     "@agent-wealth/llm": "workspace:*",
     "@agent-wealth/mcp": "workspace:*",
     "next": "^16.5.3",

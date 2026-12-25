@@ -6,7 +6,7 @@ import {
 
 describe("@agent-wealth/integrations", () => {
   it("lists supported bank batch templates", () => {
-    expect(INTEGRATIONS_PACKAGE_VERSION).toBe("0.0.0");
+    expect(INTEGRATIONS_PACKAGE_VERSION).toBe("0.1.0");
     expect(SUPPORTED_BATCH_TEMPLATES).toEqual(["mbb", "vib"]);
   });
 });

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "monthly-automation": {
+      "schedule": "5 7 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/cron/monthly-automation",
+      "requestMethod": "POST"
+    },
+    "services-autopay": {
+      "schedule": "0 8 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/cron/services-autopay",
+      "requestMethod": "POST"
+    },
+    "services-member-split": {
+      "schedule": "15 7 1 * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/cron/services-member-split",
+      "requestMethod": "POST"
+    }
+  }
+}

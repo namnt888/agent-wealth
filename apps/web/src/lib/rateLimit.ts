@@ -1,4 +1,5 @@
-export type RateLimitBucket = "read" | "write" | "intent" | "mcp";
+export type RateLimitBucket =
+  "read" | "write" | "intent" | "mcp" | "cron" | "webhook";
 
 export interface RateLimitConfig {
   limit: number;
@@ -18,6 +19,8 @@ const DEFAULT_LIMITS: Record<RateLimitBucket, RateLimitConfig> = {
   write: { limit: 60, windowMs: 60_000 },
   intent: { limit: 30, windowMs: 60_000 },
   mcp: { limit: 120, windowMs: 60_000 },
+  cron: { limit: 30, windowMs: 60_000 },
+  webhook: { limit: 120, windowMs: 60_000 },
 };
 
 interface CounterEntry {
