@@ -1,4 +1,5 @@
 import { type Client, createClient } from "@libsql/client";
+import { applyMigrations } from "../migrate";
 
 export interface TestDb {
   client: Client;
@@ -11,4 +12,10 @@ export function createTestDb(): TestDb {
     client,
     close: () => client.close(),
   };
+}
+
+export async function createMigratedTestDb(): Promise<TestDb> {
+  const db = createTestDb();
+  await applyMigrations(db.client);
+  return db;
 }

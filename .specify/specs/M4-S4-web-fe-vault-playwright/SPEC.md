@@ -3,17 +3,17 @@
 > Depends on **M2-S2** and **M3-S3** passing review gates.
 
 ## Goal
-Ship the mobile-first Next.js PWA UI (`apps/web`), prove every user flow with Playwright E2E + Antigravity `/browser` visual verification, and decouple Obsidian UI into `finance-os-vault` powered by live `/api/v1/views/bootstrap` (removing `neon_snapshot.json` and `sync_snapshot.py` forever).
+Keep 100% of the existing user interfaces intact (do NOT redesign or rebuild UI screens from scratch):
+1. Port the existing `finledger-web` React/Tailwind UI (`/Users/rei/Documents/github2027/finance-manage-ag/apps/web/src/`) into `apps/web` and **only rewire its API client layer** to the new Next.js `/api/v1/*` & `/api/v1/intent` endpoints, verified end-to-end with Playwright + Antigravity `/browser`.
+2. Decouple the existing Obsidian DataviewJS UI (`dashboards/` + `dashboards/_views/*.js`) into a separate `finance-os-vault` repo powered by live `/api/v1/views/bootstrap` via `_views/api_client.js` (removing `neon_snapshot.json` and `sync_snapshot.py` forever).
 
 ## Scope IN
-- `apps/web/src/app/**` UI pages:
-  - Quick Add bar (natural Vietnamese input → `/api/v1/intent` → instant receipt card).
-  - Balances & Accounts (bank vs credit card separation; `available_balance` accuracy).
-  - Card Cashback & Cap Tracker (zero cashback on cancelled/refunded/waiting_refund).
-  - Reconcile / Balance Audit screen (exact `Real - DB` sign + ambiguity picker).
-  - Alias Manager (`list` / `set` / `resolve`).
-- Auth session cookie (HttpOnly) + CSP header + mobile-first responsive layout.
-- `tests/e2e/`: Playwright tests covering auth guard, Quick Add, Balances, Audit ambiguity flow, Refund display (`0` cashback), and Alias Manager across **desktop (`1280×800`) + mobile (`390×844`)** viewports.
+- **Rewire existing `finledger-web` UI (NO ground-up UI redesign):**
+  - Copy existing React components/screens/Tailwind styles from `/Users/rei/Documents/github2027/finance-manage-ag/apps/web/src/` into `apps/web/src/`.
+  - Replace legacy Worker/direct fetch calls with typed client calls to `/api/v1/*` and `/api/v1/intent`.
+  - Keep existing UI behavior while ensuring credit card `available_balance`, zero-cashback on cancelled/refunded rows, and `Real - DB` reconciliation sign render cleanly.
+- Auth session cookie (HttpOnly) + CSP header + mobile-first responsive preservation.
+- `tests/e2e/`: Playwright tests covering auth guard, Quick Add, Balances, Audit ambiguity flow, Refund display (`0` cashback), and Alias Manager across **desktop (`1280×800`) + mobile (`390×844`)** viewports against the preserved UI.
 - Separate `finance-os-vault` repo blueprint & `_views/api_client.js` (~50 lines: Bearer fetch + `localStorage` offline fallback with `Offline cache — <timestamp>` badge).
 
 ## Exit Criteria & Review Gate

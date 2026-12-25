@@ -10,9 +10,11 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@agent-wealth/db": "workspace:*",
     "zod": "^4.6.7"
   }
 }

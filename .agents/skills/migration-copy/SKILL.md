@@ -11,6 +11,7 @@ description: Strict whitelist/blacklist when referencing or copying assets from 
 - `database/d1/01_schema.sql` → `packages/db/migrations/` *(verify zero Postgres syntax)*
 - `scripts/sheet-sync/` (`Code.js`, `FinanceCommon.js`, `people/`, `bank/`, `appsscript.json`) → `apps/sheets-gas/`
 - `batches/templates/*.xlsx` (`mbb.xlsx`, `vib.xlsx`) → `packages/integrations/templates/`
+- `apps/web/src/**` + Tailwind config (`finledger-web` existing React UI) → `apps/web/src/` *(preserve existing UI layout/components; ONLY rewire API client to new Next.js `/api/v1/*` routes — do NOT rebuild UI from scratch)*
 - `dashboards/_views/*.js` + `dashboards/*.md` + `accounts/` + `people/` → **separate repo `finance-os-vault`** *(replace `neon_snapshot.json` reads with `_views/api_client.js`)*
 
 ## Reference Only (Rewrite Cleanly in Strict TypeScript)
