@@ -1,10 +1,21 @@
-# Golden Vietnamese Prompt Eval Suite (M2 Placeholder)
+# Golden Vietnamese Prompt Eval Suite
 
-This directory will host the deterministic evaluation suite introduced in **M2-S2 (`M2-S2-nextjs-api-mcp-llm`)**.
+Deterministic evaluation harness introduced in **M2-S2 (`M2-S2-nextjs-api-mcp-llm`)**.
+
+## Contents
+
+- `golden-prompts.ts` — 40 real Vietnamese prompts covering `submit_txn`, `get_balances`, `audit_balances`, `get_debts`, `get_cashback`, `update_txn`, `delete_txn`, `confirm_refund`, `resolve_alias`, `set_alias`, ambiguity halts, malformed money grouping, and raw SQL / shell exec rejection.
+- `runner.ts` — runs every case through `routeFinancePrompt`, reporting `intentAccuracy`, `slotAccuracy`, `p50Ms`, `p95Ms`, and structured `failures`.
 
 ## Contract Targets
 
-- **Accuracy:** ≥ 95% exact intent + structured JSON extraction against `Zod` schemas.
-- **Latency:** Median end-to-end latency `< 3s` (LLM call `< 1s`, zero tool loops).
-- **Invariants:** Zero raw SQL generation, zero mental arithmetic, proper alias ambiguity halts, and malformed money rejection.
-- **Format:** Each case will specify `{ id, input, expectedIntent, expectedArgs, notes }` and run against the M2 router with mocked/isolated SQLite DB fixtures.
+- **Dataset size:** `>= 30` cases (currently **40** cases).
+- **Accuracy:** `>= 95%` intent accuracy and `>= 95%` slot accuracy.
+- **Latency:** Median (`p50Ms`) `< 3000ms` (zero tool loops).
+- **Safety:** Zero raw SQL / shell exec pass-through, ambiguity halts as `clarify`, malformed money rejected as `malformed_money`.
+
+## Run
+
+```bash
+pnpm test:evals
+```

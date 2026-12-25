@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "fin-mcp": "./src/bin.ts"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
@@ -13,6 +16,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@agent-wealth/domain": "workspace:*",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agent-wealth/db": "workspace:*"
   }
 }

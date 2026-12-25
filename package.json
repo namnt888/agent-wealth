@@ -10,7 +10,8 @@
     "test": "turbo run test",
     "check": "turbo run typecheck lint test && biome check playwright.config.ts tests",
     "format": "biome check --write .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:evals": "pnpm --filter @agent-wealth/llm test -- src/evals.test.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

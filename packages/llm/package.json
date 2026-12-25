@@ -13,6 +13,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@agent-wealth/domain": "workspace:*",
+    "ai": "^7.1.20",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agent-wealth/db": "workspace:*"
   }
 }
