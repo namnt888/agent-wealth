@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "agent-wealth",
-  description: "Finance OS v2 — Personal Finance & Credit Card Cashback",
+  title: "FinLedger • Finance OS v2",
+  description: "Personal Finance & Credit Card Cashback Dashboard",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="vi">
       <body>{children}</body>
     </html>
   );
