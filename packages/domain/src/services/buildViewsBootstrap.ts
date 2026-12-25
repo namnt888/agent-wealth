@@ -44,11 +44,12 @@ export async function buildViewsBootstrap(
       cancelledAt: row.cancelledAt,
     });
     const back = zero ? 0 : row.computedSumBack;
+    const totalBack = zero ? 0 : row.totalBack;
     return {
       ...row,
       computedSumBack: back,
-      totalBack: back,
-      profit: zero ? 0 : row.amount - row.finalPrice,
+      totalBack,
+      profit: zero ? 0 : totalBack - back,
     };
   });
 

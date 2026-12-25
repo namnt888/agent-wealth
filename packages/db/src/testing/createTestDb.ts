@@ -1,5 +1,5 @@
 import { type Client, createClient } from "@libsql/client";
-import { applyMigrations } from "../client";
+import { applyMigrations } from "../migrate";
 
 export interface TestDb {
   client: Client;

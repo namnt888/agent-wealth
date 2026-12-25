@@ -57,6 +57,7 @@ export interface TransactionEnrichedRow extends TransactionRow {
   shopName: string | null;
   effectiveDebtCycle: string | null;
   computedSumBack: number;
+  totalBack: number;
 }
 
 export interface CashbackEntryRow {
@@ -205,6 +206,7 @@ function mapEnriched(row: Row): TransactionEnrichedRow {
     shopName: asNullableString(row.shop_name),
     effectiveDebtCycle: asNullableString(row.effective_debt_cycle),
     computedSumBack: toInt(asNumber(row.computed_sum_back)),
+    totalBack: toInt(asNumber(row.total_back)),
   };
 }
 
@@ -252,8 +254,41 @@ export class TransactionsRepo {
   async listEnriched(limit = 200): Promise<TransactionEnrichedRow[]> {
     const safeLimit = Math.max(1, Math.min(1000, Math.round(limit)));
     const res = await this.client.execute({
-      sql: `SELECT * FROM v_transactions_enriched
-            ORDER BY datetime(occurred_at) DESC, created_at DESC
+      sql: `WITH cb_entry AS (
+              SELECT transaction_id, SUM(amount) AS total_back
+              FROM cashback_entries
+              GROUP BY transaction_id
+            ),
+            cb_rule_best AS (
+              SELECT
+                account_id,
+                category_id,
+                MAX(rate) AS rate,
+                MIN(CASE WHEN COALESCE(is_excluded, 0) != 0 THEN 1 ELSE 0 END) AS is_excluded
+              FROM cashback_rules
+              WHERE category_id IS NOT NULL
+              GROUP BY account_id, category_id
+            )
+            SELECT
+              t.*,
+              CASE
+                WHEN t.status != 'posted'
+                  OR t.cancelled_at IS NOT NULL
+                  OR LOWER(COALESCE(t.subtype, '')) IN ('waiting_refund', 'refunded', 'refund', 'cancelled', 'canceled')
+                  OR LOWER(COALESCE(t.recon, '')) IN ('waiting_refund', 'refunded', 'cancelled', 'canceled')
+                THEN 0
+                WHEN COALESCE(ce.total_back, 0) > 0 THEN ce.total_back
+                WHEN t.type = 'expense'
+                  AND t.account_type = 'credit_card'
+                  AND COALESCE(cr.is_excluded, 0) = 0
+                THEN ROUND(ABS(t.amount) * COALESCE(cr.rate, 0))
+                ELSE 0
+              END AS total_back
+            FROM v_transactions_enriched t
+            LEFT JOIN cb_entry ce ON ce.transaction_id = t.id
+            LEFT JOIN cb_rule_best cr
+              ON cr.account_id = t.account_id AND cr.category_id = t.category_id
+            ORDER BY datetime(t.occurred_at) DESC, t.created_at DESC
             LIMIT ?`,
       args: [safeLimit],
     });

@@ -88,7 +88,10 @@ SELECT
   fw.cashback_type,
   fw.interest_config,
   fw.own_credit_limit,
-  COALESCE(root.credit_limit, 0) AS effective_credit_limit,
+  CASE
+    WHEN fw.own_credit_limit > 0 THEN fw.own_credit_limit
+    ELSE COALESCE(root.credit_limit, 0)
+  END AS effective_credit_limit,
   CASE
     WHEN fw.type = 'credit_card' AND fw.own_credit_limit > 0 THEN
       fw.own_credit_limit - fw.own_expense + fw.own_income
@@ -96,6 +99,8 @@ SELECT
       fw.initial_balance + fw.own_income - fw.own_expense
   END AS own_balance,
   CASE
+    WHEN fw.type = 'credit_card' AND fw.own_credit_limit > 0 AND fw.parent_id IS NOT NULL THEN
+      fw.own_credit_limit - fw.own_expense + fw.own_income
     WHEN (fw.member_count > 1 OR fw.parent_id IS NOT NULL) AND root.type = 'credit_card' AND COALESCE(root.credit_limit, 0) > 0 THEN
       COALESCE(root.credit_limit, 0) - fw.family_expense + fw.family_income
     WHEN (fw.member_count > 1 OR fw.parent_id IS NOT NULL) AND root.type != 'credit_card' THEN
@@ -155,7 +160,16 @@ WITH spent AS (
   SELECT
     t.account_id,
     COALESCE(t.persisted_cycle_tag, substr(t.occurred_at, 1, 7)) AS cycle_tag,
-    SUM(CASE WHEN t.type = 'expense' AND COALESCE(t.subtype, '') != 'repayment' THEN ABS(t.amount) ELSE 0 END) AS spent_amount,
+    SUM(
+      CASE
+        WHEN t.type = 'expense'
+          AND COALESCE(t.subtype, '') != 'repayment'
+          AND COALESCE(t.subtype, '') NOT IN ('waiting_refund', 'refunded', 'refund', 'cancelled', 'canceled')
+          AND COALESCE(t.recon, '') NOT IN ('waiting_refund', 'refunded', 'cancelled', 'canceled')
+        THEN ABS(t.amount)
+        ELSE 0
+      END
+    ) AS spent_amount,
     SUM(
       CASE
         WHEN t.type = 'expense'

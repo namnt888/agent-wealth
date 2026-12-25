@@ -1,4 +1,5 @@
-import { createMigratedTestDb, createRepositories } from "@agent-wealth/db";
+import { createRepositories } from "@agent-wealth/db";
+import { createMigratedTestDb } from "@agent-wealth/db/testing";
 import { describe, expect, it } from "vitest";
 import { DomainError } from "../schemas";
 import { createFinanceServices } from "./index";
@@ -397,6 +398,98 @@ describe("packages/domain services (in-memory SQLite integration)", () => {
       await expect(
         services.deleteTxn({ txnId: "missing" }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    } finally {
+      db.close();
+    }
+  });
+
+  it("handles child credit limit, bank cashback bootstrap profit, refund isSyncSheet=false, and card spent exclusion", async () => {
+    const db = await createMigratedTestDb();
+    const repos = createRepositories(db.client);
+    const services = createFinanceServices(repos);
+    try {
+      const parent = await repos.accounts.create({
+        name: "VPBank Diamond World",
+        type: "credit_card",
+        creditLimit: 270_000_000,
+      });
+      await db.client.execute({
+        sql: `INSERT INTO accounts (id, name, type, parent_id, credit_limit, is_active)
+              VALUES (?, ?, 'credit_card', ?, ?, 1)`,
+        args: ["vp-child-dd", "VPBank Diamond Digital", parent.id, 90_000_000],
+      });
+
+      // Spend on parent card — child card with its own credit_limit must stay at 90M
+      await services.submitTxn({
+        amount: 20_000_000,
+        type: "expense",
+        account: "VPBank Diamond World",
+        category: "Online Shopping",
+        notes: "Parent purchase",
+        persistedCycleTag: "2026-12",
+      });
+      const childBal = await services.getBalances({
+        search: "VPBank Diamond Digital",
+      });
+      expect(childBal[0]?.effectiveCreditLimit).toBe(90_000_000);
+      expect(childBal[0]?.availableBalance).toBe(90_000_000);
+
+      // Seed 5% cashback rule for Online Shopping on parent card
+      const onlineCat = await repos.categories.findByName("Online Shopping");
+      expect(onlineCat).not.toBeNull();
+      await db.client.execute({
+        sql: `INSERT INTO cashback_rules (id, account_id, category_id, rate, is_excluded)
+              VALUES (?, ?, ?, ?, 0)`,
+        args: ["rule-vp-online", parent.id, onlineCat?.id ?? null, 0.05],
+      });
+
+      // Normal expense: bank cashback 5% of 10M = 500k, shared 2% = 200k => profit = 300k
+      const normal = await services.submitTxn({
+        amount: 10_000_000,
+        type: "expense",
+        account: "VPBank Diamond World",
+        category: "Online Shopping",
+        notes: "Normal cashback purchase",
+        cashbackSharePercent: 2,
+        persistedCycleTag: "2026-12",
+      });
+
+      // Refunded expense: excluded from spent_amount and sets isSyncSheet=false on both rows
+      const toRefund = await services.submitTxn({
+        amount: 5_000_000,
+        type: "expense",
+        account: "VPBank Diamond World",
+        category: "Online Shopping",
+        notes: "Cancelled order",
+        cashbackSharePercent: 2,
+        persistedCycleTag: "2026-12",
+      });
+      const refunded = await services.confirmRefund({
+        originalTxnId: toRefund.id,
+        occurredAt: "2026-12-20T10:00:00.000Z",
+      });
+      expect(refunded.originalTransaction.isSyncSheet).toBe(false);
+      expect(refunded.refundTransaction.isSyncSheet).toBe(false);
+
+      // Verify v_card_cycle_cashback excludes refunded purchase (20M + 10M = 30M, not 35M)
+      const cb = await services.getCashback({ card: "VPBank Diamond World" });
+      const dec = cb.find((r) => r.cycleTag === "2026-12");
+      expect(dec?.spentAmount).toBe(30_000_000);
+      expect(dec?.sharedCashback).toBe(200_000);
+
+      // Verify buildViewsBootstrap reports bank cashback & net profit (500k - 200k = 300k)
+      const boot = await services.buildViewsBootstrap({ recentLimit: 20 });
+      const normalRow = boot.recentTransactions.find((r) => r.id === normal.id);
+      expect(normalRow?.totalBack).toBe(500_000);
+      expect(normalRow?.computedSumBack).toBe(200_000);
+      expect(normalRow?.profit).toBe(300_000);
+
+      const origRefundRow = boot.recentTransactions.find(
+        (r) => r.id === toRefund.id,
+      );
+      expect(origRefundRow?.totalBack).toBe(0);
+      expect(origRefundRow?.computedSumBack).toBe(0);
+      expect(origRefundRow?.profit).toBe(0);
     } finally {
       db.close();
     }
