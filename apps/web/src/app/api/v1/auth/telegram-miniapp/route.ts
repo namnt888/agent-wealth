@@ -4,7 +4,11 @@ import {
   buildSetSessionCookie,
   createSessionCookieValue,
 } from "../../../../../lib/auth";
-import { isTelegramChatAllowed } from "../../../../../lib/chatChannels";
+import {
+  getTelegramAllowedIds,
+  getTelegramBotToken,
+  isTelegramChatAllowed,
+} from "../../../../../lib/chatChannels";
 import {
   jsonError,
   jsonOk,
@@ -98,12 +102,16 @@ function verifyTelegramInitData(
 export async function POST(request: Request) {
   const requestId = resolveRequestId(request);
   try {
-    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "";
+    const botToken = getTelegramBotToken();
     if (!botToken) {
-      return jsonError("UNAUTHORIZED", "TELEGRAM_BOT_TOKEN is not configured", {
-        requestId,
-        status: 401,
-      });
+      return jsonError(
+        "UNAUTHORIZED",
+        "TELEGRAM_BOT_TOKEN (or TELEGRAM_FORUM_BOT_TOKEN) is not configured",
+        {
+          requestId,
+          status: 401,
+        },
+      );
     }
 
     const parsed = MiniAppAuthSchema.parse(await readJsonBody(request));
@@ -117,15 +125,10 @@ export async function POST(request: Request) {
     }
 
     // Fail closed if no owner/allowlist env is configured for Mini App login.
-    const hasAllowlist = Boolean(
-      process.env.TELEGRAM_OWNER_USER_ID?.trim() ||
-        process.env.TELEGRAM_ALLOWED_CHAT_IDS?.trim() ||
-        process.env.TELEGRAM_CHAT_ID?.trim(),
-    );
-    if (!hasAllowlist) {
+    if (getTelegramAllowedIds().size === 0) {
       return jsonError(
         "UNAUTHORIZED",
-        "TELEGRAM_OWNER_USER_ID or TELEGRAM_ALLOWED_CHAT_IDS must be configured",
+        "TELEGRAM_OWNER_USER_ID, TELEGRAM_ALLOWED_CHAT_IDS, or TELEGRAM_FORUM_CHAT_ID must be configured",
         { requestId, status: 401 },
       );
     }

@@ -16,7 +16,9 @@ export interface ServerContext {
 
 export class DbUnconfiguredError extends Error {
   constructor() {
-    super("LIBSQL_URL is not configured in server environment");
+    super(
+      "TURSO_DATABASE_URL (or LIBSQL_URL) is not configured in server environment",
+    );
     this.name = "DbUnconfiguredError";
   }
 }
@@ -24,8 +26,24 @@ export class DbUnconfiguredError extends Error {
 let cachedContext: ServerContext | null = null;
 let testContext: ServerContext | null = null;
 
+function resolveDbUrl(): string {
+  return (
+    process.env.TURSO_DATABASE_URL?.trim() ||
+    process.env.LIBSQL_URL?.trim() ||
+    ""
+  );
+}
+
+function resolveDbAuthToken(): string | undefined {
+  return (
+    process.env.TURSO_AUTH_TOKEN?.trim() ||
+    process.env.LIBSQL_AUTH_TOKEN?.trim() ||
+    undefined
+  );
+}
+
 export function isDbConfigured(): boolean {
-  return testContext !== null || Boolean(process.env.LIBSQL_URL?.trim());
+  return testContext !== null || Boolean(resolveDbUrl());
 }
 
 export function getServerContext(): ServerContext {
@@ -36,11 +54,11 @@ export function getServerContext(): ServerContext {
     return cachedContext;
   }
 
-  const url = process.env.LIBSQL_URL?.trim();
+  const url = resolveDbUrl();
   if (!url) {
     throw new DbUnconfiguredError();
   }
-  const authToken = process.env.LIBSQL_AUTH_TOKEN?.trim() || undefined;
+  const authToken = resolveDbAuthToken();
   const client = createDbClient({ url, authToken });
   const repos = createRepositories(client);
   const services = createFinanceServices(repos);

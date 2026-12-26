@@ -38,6 +38,7 @@ function safeEquals(provided: string, expected: string): boolean {
 function getSessionSecret(): string {
   return (
     process.env.SESSION_SECRET?.trim() ||
+    process.env.BRIDGE_API_TOKEN?.trim() ||
     process.env.API_WRITE_TOKEN?.trim() ||
     process.env.API_READ_TOKEN?.trim() ||
     ""
@@ -93,7 +94,10 @@ export function authenticateToken(token: string): AuthResult {
     };
   }
 
-  const writeToken = process.env.API_WRITE_TOKEN?.trim() ?? "";
+  const writeToken =
+    process.env.BRIDGE_API_TOKEN?.trim() ||
+    process.env.API_WRITE_TOKEN?.trim() ||
+    "";
   const readToken = process.env.API_READ_TOKEN?.trim() ?? "";
 
   if (!writeToken && !readToken) {
