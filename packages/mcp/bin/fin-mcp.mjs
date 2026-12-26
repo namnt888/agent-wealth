@@ -2,11 +2,12 @@
 import { createInterface } from "node:readline";
 
 const apiUrl = process.env.AGENT_WEALTH_API_URL;
-const token = process.env.AGENT_WEALTH_API_TOKEN;
+const token =
+  process.env.AGENT_WEALTH_API_TOKEN || process.env.BRIDGE_API_TOKEN;
 
 if (!apiUrl || !token) {
   process.stderr.write(
-    "fin-mcp error: AGENT_WEALTH_API_URL and AGENT_WEALTH_API_TOKEN are required.\n",
+    "fin-mcp error: AGENT_WEALTH_API_URL and AGENT_WEALTH_API_TOKEN (or BRIDGE_API_TOKEN) are required.\n",
   );
   process.exit(1);
 }

@@ -55,6 +55,9 @@ const DiscordInteractionSchema = z.object({
     .optional(),
 });
 
+const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
 const OPERATION = "webhook:discord";
 
 function commandToPrompt(
@@ -168,36 +171,22 @@ export async function POST(request: Request) {
     }
 
     const options = interaction.data.options ?? [];
-    const imageOption = options.find(
-      (opt) => opt.name.toLowerCase() === "image" && opt.value !== undefined,
-    );
-    const attachmentId = imageOption ? String(imageOption.value) : "";
+    const prompt = commandToPrompt(interaction.data.name, options);
+    const imageOpt = options.find((o) => o.name.toLowerCase() === "image");
+    const attachmentId =
+      typeof imageOpt?.value === "string" ? imageOpt.value : null;
     const attachment = attachmentId
       ? interaction.data.resolved?.attachments?.[attachmentId]
       : undefined;
 
-    if (attachment && interaction.data.name.toLowerCase() === "txn") {
-      const promptNote = String(
-        options.find((opt) => opt.name.toLowerCase() === "prompt")?.value ?? "",
-      ).trim();
-      let content = "";
-
-      const mimeType =
-        attachment.content_type === "image/png" ||
-        attachment.filename?.toLowerCase().endsWith(".png")
-          ? "image/png"
-          : attachment.content_type === "image/webp" ||
-              attachment.filename?.toLowerCase().endsWith(".webp")
-            ? "image/webp"
-            : attachment.content_type === "image/jpeg" ||
-                attachment.filename?.toLowerCase().endsWith(".jpg") ||
-                attachment.filename?.toLowerCase().endsWith(".jpeg")
-              ? "image/jpeg"
-              : null;
-
-      if (!mimeType) {
-        content = "Định dạng ảnh chưa hỗ trợ (chỉ nhận PNG, JPEG, WebP).";
-      } else if ((attachment.size ?? 0) > 4 * 1024 * 1024) {
+    let content: string;
+    if (interaction.data.name.toLowerCase() === "txn" && attachment) {
+      const mime =
+        (attachment.content_type ?? "").toLowerCase().split(";")[0]?.trim() ??
+        "";
+      if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+        content = "Định dạng ảnh chưa được hỗ trợ (chỉ nhận JPEG, PNG, WEBP).";
+      } else if ((attachment.size ?? 0) > MAX_IMAGE_BYTES) {
         content = "Ảnh vượt quá giới hạn 4 MB.";
       } else {
         try {
@@ -206,22 +195,22 @@ export async function POST(request: Request) {
             content = "Không thể tải ảnh đính kèm từ Discord.";
           } else {
             const buf = Buffer.from(await imgRes.arrayBuffer());
-            if (buf.byteLength > 4 * 1024 * 1024) {
+            if (buf.byteLength > MAX_IMAGE_BYTES) {
               content = "Ảnh vượt quá giới hạn 4 MB.";
             } else {
               const draft = await extractOcrDraftFromImage({
                 imageBase64: buf.toString("base64"),
-                mimeType,
+                mimeType: mime as "image/jpeg" | "image/png" | "image/webp",
               });
               const accounts = await db.repos.accounts.listActive();
               const stk = matchInternalTransferByStk(draft, accounts);
               const amountStr = `${new Intl.NumberFormat("vi-VN").format(draft.amount)} ₫`;
               content = [
-                "📄 Preview từ ảnh Discord (chưa ghi DB):",
+                "📄 Preview giao dịch từ ảnh Discord (chưa ghi DB):",
+                prompt ? `• Ghi chú: ${prompt}` : null,
                 `• Số tiền: ${amountStr} (${draft.direction})`,
                 draft.merchant ? `• Nơi chi: ${draft.merchant}` : null,
                 draft.occurredAt ? `• Ngày: ${draft.occurredAt}` : null,
-                promptNote ? `• Ghi chú bạn gửi: ${promptNote}` : null,
                 stk.isInternalTransfer
                   ? `• Phát hiện chuyển nội bộ: ${stk.matchedSourceAccount?.name ?? "?"} → ${stk.matchedTargetAccount?.name ?? "?"}`
                   : null,
@@ -234,36 +223,20 @@ export async function POST(request: Request) {
           content =
             err instanceof VisionUnconfiguredError
               ? "Chưa cấu hình AI_API_KEY (hoặc backup GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY) để đọc ảnh."
-              : "Lỗi khi phân tích ảnh giao dịch.";
+              : "Lỗi khi phân tích ảnh đính kèm từ Discord.";
         }
       }
-
-      const responseBody = {
-        type: DISCORD_RESPONSE_MESSAGE,
-        data: { content, flags: DISCORD_EPHEMERAL_FLAG },
-      };
-      await db.repos.transactions.saveIdempotency({
-        operation: OPERATION,
-        idempotencyKey: interaction.id,
-        state: "completed",
-        responseJson: JSON.stringify(responseBody),
-      });
-      return NextResponse.json(responseBody, {
-        status: 200,
-        headers: rlHeaders,
-      });
+    } else {
+      const commandResult = await handleNaturalLanguageCommand(
+        db.services,
+        prompt,
+        {
+          allowWrites: true,
+          dryRun: true,
+        },
+      );
+      content = formatCommandReply(commandResult);
     }
-
-    const prompt = commandToPrompt(interaction.data.name, options);
-    const commandResult = await handleNaturalLanguageCommand(
-      db.services,
-      prompt,
-      {
-        allowWrites: true,
-        dryRun: true,
-      },
-    );
-    const content = formatCommandReply(commandResult);
     const responseBody = {
       type: DISCORD_RESPONSE_MESSAGE,
       data: {

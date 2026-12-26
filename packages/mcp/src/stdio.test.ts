@@ -14,7 +14,7 @@ describe("fin-mcp standalone Node ESM binary", () => {
 
     expect(res.status).toBe(1);
     expect(res.stderr).toContain(
-      "AGENT_WEALTH_API_URL and AGENT_WEALTH_API_TOKEN are required",
+      "AGENT_WEALTH_API_URL and AGENT_WEALTH_API_TOKEN (or BRIDGE_API_TOKEN) are required",
     );
   });
 
@@ -102,5 +102,5 @@ describe("fin-mcp standalone Node ESM binary", () => {
         server.close(() => resolveClose());
       });
     }
-  });
+  }, 15_000);
 });

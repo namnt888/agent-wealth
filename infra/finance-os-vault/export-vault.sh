@@ -56,8 +56,13 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
   mkdir -p "$TARGET_DIR/dashboards/_views"
   cp "$SCRIPT_DIR/_views/api_client.js" "$TARGET_DIR/dashboards/_views/api_client.js"
   echo "Copied _views/api_client.js -> $TARGET_DIR/dashboards/_views/api_client.js"
+  if [[ -d "$SCRIPT_DIR/sql-for-qc" ]]; then
+    mkdir -p "$TARGET_DIR/sql-for-qc"
+    rsync -av "$SCRIPT_DIR/sql-for-qc/" "$TARGET_DIR/sql-for-qc/"
+  fi
 else
   echo "[DRY-RUN] Would copy $SCRIPT_DIR/_views/api_client.js -> $TARGET_DIR/dashboards/_views/api_client.js"
+  echo "[DRY-RUN] Would copy $SCRIPT_DIR/sql-for-qc/ -> $TARGET_DIR/sql-for-qc/"
 fi
 
 echo "Done. Remember to set localStorage in Obsidian (NEVER commit tokens):"

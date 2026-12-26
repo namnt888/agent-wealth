@@ -44,17 +44,17 @@ const SLASH_COMMANDS = [
   },
   {
     name: "txn",
-    description: "Xem preview ghi giao dịch nhanh (text hoặc ảnh bill/bank)",
+    description: "Xem preview ghi giao dịch nhanh (hỗ trợ đính kèm ảnh)",
     options: [
       {
         name: "prompt",
-        description: "Mô tả giao dịch (tuỳ chọn nếu gửi ảnh)",
+        description: "Mô tả giao dịch",
         type: 3,
-        required: false,
+        required: true,
       },
       {
         name: "image",
-        description: "Ảnh chụp bill / thông báo ngân hàng",
+        description: "Ảnh hóa đơn / thông báo ngân hàng (tuỳ chọn)",
         type: 11,
         required: false,
       },
