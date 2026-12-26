@@ -17,9 +17,9 @@ DBeaver Community bản mới đã tích hợp sẵn **LibSQL JDBC driver**, kh�
      jdbc:dbeaver:libsql:https://db.reiwarden.io.vn
      ```
    - *(Nếu dùng ô Host/Server thay vì URL: điền `https://db.reiwarden.io.vn`)*
-4. Mục **Authentication**:
-   - **Username:** *để trống*
-   - **Password:** dán giá trị **`VPS_SQLD_AUTH_TOKEN`** (hoặc `TURSO_AUTH_TOKEN` của VPS `db.reiwarden.io.vn` — **KHÔNG** dán `TURSO_BACKUP_TOKEN`)
+4. Mục **Authentication (LibSQL Authentication)**:
+   - Ô **`Token:`** → dán giá trị **`VPS_SQLD_AUTH_TOKEN`** (hoặc `TURSO_AUTH_TOKEN` của VPS `https://db.reiwarden.io.vn` — **KHÔNG** dán `TURSO_BACKUP_TOKEN`)
+   - Tick **`Save password`** (để không phải dán lại lần sau).
 5. Bấm **Test Connection** (nếu DBeaver hỏi tải LibSQL JDBC driver thì bấm **Download**).
 6. Thành công → bấm **Finish**.
 

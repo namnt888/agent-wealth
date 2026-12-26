@@ -44,13 +44,19 @@ const SLASH_COMMANDS = [
   },
   {
     name: "txn",
-    description: "Xem preview ghi giao dịch nhanh",
+    description: "Xem preview ghi giao dịch nhanh (text hoặc ảnh bill/bank)",
     options: [
       {
         name: "prompt",
-        description: "Mô tả giao dịch",
+        description: "Mô tả giao dịch (tuỳ chọn nếu gửi ảnh)",
         type: 3,
-        required: true,
+        required: false,
+      },
+      {
+        name: "image",
+        description: "Ảnh chụp bill / thông báo ngân hàng",
+        type: 11,
+        required: false,
       },
     ],
   },
@@ -58,7 +64,12 @@ const SLASH_COMMANDS = [
     name: "txns",
     description: "Xem danh sách giao dịch gần đây",
     options: [
-      { name: "account", description: "Lọc tài khoản", type: 3, required: false },
+      {
+        name: "account",
+        description: "Lọc tài khoản",
+        type: 3,
+        required: false,
+      },
     ],
   },
   {
@@ -72,21 +83,36 @@ const SLASH_COMMANDS = [
     name: "butler",
     description: "Báo cáo tổng quan tài chính & gợi ý hành động",
     options: [
-      { name: "prompt", description: "Yêu cầu tuỳ chọn", type: 3, required: false },
+      {
+        name: "prompt",
+        description: "Yêu cầu tuỳ chọn",
+        type: 3,
+        required: false,
+      },
     ],
   },
   {
     name: "wealth",
     description: "Xem tài sản đầu tư, vàng, chứng chỉ quỹ",
     options: [
-      { name: "prompt", description: "Chi tiết tuỳ chọn", type: 3, required: false },
+      {
+        name: "prompt",
+        description: "Chi tiết tuỳ chọn",
+        type: 3,
+        required: false,
+      },
     ],
   },
   {
     name: "insurance",
     description: "Tra cứu hợp đồng bảo hiểm",
     options: [
-      { name: "prompt", description: "Chi tiết tuỳ chọn", type: 3, required: false },
+      {
+        name: "prompt",
+        description: "Chi tiết tuỳ chọn",
+        type: 3,
+        required: false,
+      },
     ],
   },
 ];

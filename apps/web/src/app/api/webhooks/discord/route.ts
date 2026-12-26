@@ -1,4 +1,9 @@
-import { handleNaturalLanguageCommand } from "@agent-wealth/llm";
+import {
+  extractOcrDraftFromImage,
+  handleNaturalLanguageCommand,
+  matchInternalTransferByStk,
+  VisionUnconfiguredError,
+} from "@agent-wealth/llm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { formatCommandReply } from "../../../../lib/chatReply";
@@ -26,6 +31,13 @@ const DiscordOptionSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
 });
 
+const DiscordAttachmentSchema = z.object({
+  url: z.string().url(),
+  content_type: z.string().optional(),
+  size: z.number().int().optional(),
+  filename: z.string().optional(),
+});
+
 const DiscordInteractionSchema = z.object({
   id: z.string().min(1),
   type: z.number().int(),
@@ -34,6 +46,11 @@ const DiscordInteractionSchema = z.object({
     .object({
       name: z.string().optional(),
       options: z.array(DiscordOptionSchema).optional(),
+      resolved: z
+        .object({
+          attachments: z.record(z.string(), DiscordAttachmentSchema).optional(),
+        })
+        .optional(),
     })
     .optional(),
 });
@@ -150,10 +167,94 @@ export async function POST(request: Request) {
       return NextResponse.json(stored, { status: 200, headers: rlHeaders });
     }
 
-    const prompt = commandToPrompt(
-      interaction.data.name,
-      interaction.data.options ?? [],
+    const options = interaction.data.options ?? [];
+    const imageOption = options.find(
+      (opt) => opt.name.toLowerCase() === "image" && opt.value !== undefined,
     );
+    const attachmentId = imageOption ? String(imageOption.value) : "";
+    const attachment = attachmentId
+      ? interaction.data.resolved?.attachments?.[attachmentId]
+      : undefined;
+
+    if (attachment && interaction.data.name.toLowerCase() === "txn") {
+      const promptNote = String(
+        options.find((opt) => opt.name.toLowerCase() === "prompt")?.value ?? "",
+      ).trim();
+      let content = "";
+
+      const mimeType =
+        attachment.content_type === "image/png" ||
+        attachment.filename?.toLowerCase().endsWith(".png")
+          ? "image/png"
+          : attachment.content_type === "image/webp" ||
+              attachment.filename?.toLowerCase().endsWith(".webp")
+            ? "image/webp"
+            : attachment.content_type === "image/jpeg" ||
+                attachment.filename?.toLowerCase().endsWith(".jpg") ||
+                attachment.filename?.toLowerCase().endsWith(".jpeg")
+              ? "image/jpeg"
+              : null;
+
+      if (!mimeType) {
+        content = "Định dạng ảnh chưa hỗ trợ (chỉ nhận PNG, JPEG, WebP).";
+      } else if ((attachment.size ?? 0) > 4 * 1024 * 1024) {
+        content = "Ảnh vượt quá giới hạn 4 MB.";
+      } else {
+        try {
+          const imgRes = await fetch(attachment.url);
+          if (!imgRes.ok) {
+            content = "Không thể tải ảnh đính kèm từ Discord.";
+          } else {
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            if (buf.byteLength > 4 * 1024 * 1024) {
+              content = "Ảnh vượt quá giới hạn 4 MB.";
+            } else {
+              const draft = await extractOcrDraftFromImage({
+                imageBase64: buf.toString("base64"),
+                mimeType,
+              });
+              const accounts = await db.repos.accounts.listActive();
+              const stk = matchInternalTransferByStk(draft, accounts);
+              const amountStr = `${new Intl.NumberFormat("vi-VN").format(draft.amount)} ₫`;
+              content = [
+                "📄 Preview từ ảnh Discord (chưa ghi DB):",
+                `• Số tiền: ${amountStr} (${draft.direction})`,
+                draft.merchant ? `• Nơi chi: ${draft.merchant}` : null,
+                draft.occurredAt ? `• Ngày: ${draft.occurredAt}` : null,
+                promptNote ? `• Ghi chú bạn gửi: ${promptNote}` : null,
+                stk.isInternalTransfer
+                  ? `• Phát hiện chuyển nội bộ: ${stk.matchedSourceAccount?.name ?? "?"} → ${stk.matchedTargetAccount?.name ?? "?"}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join("\n");
+            }
+          }
+        } catch (err) {
+          content =
+            err instanceof VisionUnconfiguredError
+              ? "Chưa cấu hình AI_API_KEY (hoặc backup GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY) để đọc ảnh."
+              : "Lỗi khi phân tích ảnh giao dịch.";
+        }
+      }
+
+      const responseBody = {
+        type: DISCORD_RESPONSE_MESSAGE,
+        data: { content, flags: DISCORD_EPHEMERAL_FLAG },
+      };
+      await db.repos.transactions.saveIdempotency({
+        operation: OPERATION,
+        idempotencyKey: interaction.id,
+        state: "completed",
+        responseJson: JSON.stringify(responseBody),
+      });
+      return NextResponse.json(responseBody, {
+        status: 200,
+        headers: rlHeaders,
+      });
+    }
+
+    const prompt = commandToPrompt(interaction.data.name, options);
     const commandResult = await handleNaturalLanguageCommand(
       db.services,
       prompt,
