@@ -27,7 +27,7 @@ Use for cloud agents (Antigravity HTTP MCP, OpenClaw remote MCP, Gemini connecto
 {
   "mcpServers": {
     "agent-wealth": {
-      "url": "https://<your-vercel-domain>/api/mcp",
+      "url": "https://agent-wealth.vercel.app/api/mcp",
       "headers": {
         "Authorization": "Bearer <API_READ_TOKEN_OR_API_WRITE_TOKEN>"
       }
@@ -48,9 +48,9 @@ For local clients requiring stdio transport without holding direct DB credential
   "mcpServers": {
     "agent-wealth": {
       "command": "node",
-      "args": ["<path-to-repo>/packages/mcp/src/bin.ts"],
+      "args": ["<path-to-repo>/packages/mcp/bin/fin-mcp.mjs"],
       "env": {
-        "AGENT_WEALTH_API_URL": "https://<your-vercel-domain>",
+        "AGENT_WEALTH_API_URL": "https://agent-wealth.vercel.app",
         "AGENT_WEALTH_API_TOKEN": "<API_READ_TOKEN_OR_API_WRITE_TOKEN>"
       }
     }
