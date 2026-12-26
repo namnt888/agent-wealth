@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "fin-mcp": "./src/bin.ts"
+    "fin-mcp": "./bin/fin-mcp.mjs"
   },
   "exports": {
     ".": "./src/index.ts"

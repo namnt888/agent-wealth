@@ -386,7 +386,7 @@ function parseBalanceAudit(text: string): FinanceIntent | null {
       seg
         .replace(money.raw, " ")
         .replace(
-          /(?:^|[\s:,\-])(?:thực\s*tế|thuc\s*te|real|số\s*dư|so\s*du|là|la|=)(?=$|[\s:,\-])/gi,
+          /(?:^|[\s:,-])(?:thực\s*tế|thuc\s*te|real|số\s*dư|so\s*du|là|la|=)(?=$|[\s:,-])/gi,
           " ",
         ),
     );

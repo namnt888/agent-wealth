@@ -1,6 +1,12 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "globalEnv": ["PLAYWRIGHT_BASE_URL"],
+  "globalEnv": [
+    "PLAYWRIGHT_BASE_URL",
+    "E2E_PORT",
+    "E2E_READ_TOKEN",
+    "E2E_WRITE_TOKEN",
+    "E2E_SESSION_SECRET"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

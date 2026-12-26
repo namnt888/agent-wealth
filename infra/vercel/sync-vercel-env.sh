@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Safely push non-empty env vars from a gitignored `.env.vercel.local` file
+# to Vercel Production as Secret environment variables via stdin (no CLI args leakage).
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+ENV_FILE="${1:-$REPO_ROOT/.env.vercel.local}"
+TARGET_ENV="${VERCEL_TARGET_ENV:-production}"
+
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "Không tìm thấy $ENV_FILE." >&2
+  echo "Hãy chạy: cp infra/vercel/env.vercel.template .env.vercel.local && điền giá trị thật rồi chạy lại." >&2
+  exit 1
+fi
+
+if ! command -v vercel >/dev/null 2>&1; then
+  VERCEL_CMD=(npx --yes vercel@latest)
+else
+  VERCEL_CMD=(vercel)
+fi
+
+ALLOWED_KEYS=(
+  LIBSQL_URL
+  LIBSQL_AUTH_TOKEN
+  API_READ_TOKEN
+  API_WRITE_TOKEN
+  SESSION_SECRET
+  CRON_SECRET
+  LLM_API_KEY
+  GAS_WEB_APP_URL
+  GAS_SHEET_SHARED_SECRET
+  TELEGRAM_WEBHOOK_SECRET
+  TELEGRAM_BOT_TOKEN
+  DISCORD_PUBLIC_KEY
+)
+
+is_allowed() {
+  local key="$1"
+  for allowed in "${ALLOWED_KEYS[@]}"; do
+    if [[ "$key" == "$allowed" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+pushed=0
+skipped=0
+
+while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
+  line="${raw_line%$'\r'}"
+  [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+
+  key="${line%%=*}"
+  value="${line#*=}"
+  key="${key//[[:space:]]/}"
+
+  if ! is_allowed "$key"; then
+    echo "Bỏ qua biến ngoài allowlist: $key"
+    skipped=$((skipped + 1))
+    continue
+  fi
+
+  if [[ -z "$value" ]]; then
+    echo "Bỏ qua biến trống: $key"
+    skipped=$((skipped + 1))
+    continue
+  fi
+
+  tmp_val="$(mktemp)"
+  chmod 600 "$tmp_val"
+  printf '%s' "$value" > "$tmp_val"
+
+  echo "Đang đồng bộ $key -> $TARGET_ENV (secret)..."
+  "${VERCEL_CMD[@]}" env add "$key" "$TARGET_ENV" --type secret --force < "$tmp_val"
+  rm -f "$tmp_val"
+  pushed=$((pushed + 1))
+done < "$ENV_FILE"
+
+echo "Hoàn tất: đã đồng bộ $pushed biến, bỏ qua $skipped biến."
+echo "Lưu ý: chạy redeploy trên Vercel để các giá trị mới có hiệu lực trên production."
