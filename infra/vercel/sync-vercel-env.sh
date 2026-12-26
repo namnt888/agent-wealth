@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Safely push non-empty env vars from a gitignored `.env.vercel.local` file
-# to Vercel Production as Secret environment variables via stdin (no CLI args leakage).
+# Safely push non-empty env vars from gitignored `.env.local`
+# to Vercel Production as Secret environment variables via stdin.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-ENV_FILE="${1:-$REPO_ROOT/.env.vercel.local}"
+ENV_FILE="${1:-$REPO_ROOT/.env.local}"
 TARGET_ENV="${VERCEL_TARGET_ENV:-production}"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Không tìm thấy $ENV_FILE." >&2
-  echo "Hãy chạy: cp infra/vercel/env.vercel.template .env.vercel.local && điền giá trị thật rồi chạy lại." >&2
+  echo "Hãy chạy: cp .env.example .env.local && điền giá trị rồi chạy lại." >&2
   exit 1
 fi
 
@@ -22,7 +22,9 @@ else
 fi
 
 ALLOWED_KEYS=(
-  # Legacy-compatible core & tokens
+  # Clear VPS sqld alias + legacy DB/auth
+  VPS_SQLD_URL
+  VPS_SQLD_AUTH_TOKEN
   TURSO_DATABASE_URL
   TURSO_AUTH_TOKEN
   LIBSQL_URL
@@ -107,7 +109,7 @@ while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
   key="${key//[[:space:]]/}"
 
   if ! is_allowed "$key"; then
-    echo "Bỏ qua biến ngoài allowlist (không cần trên Vercel): $key"
+    echo "Bỏ qua biến ngoài allowlist: $key"
     skipped=$((skipped + 1))
     continue
   fi

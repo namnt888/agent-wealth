@@ -17,7 +17,7 @@ export interface ServerContext {
 export class DbUnconfiguredError extends Error {
   constructor() {
     super(
-      "TURSO_DATABASE_URL (or LIBSQL_URL) is not configured in server environment",
+      "VPS_SQLD_URL (or TURSO_DATABASE_URL / LIBSQL_URL) is not configured in server environment",
     );
     this.name = "DbUnconfiguredError";
   }
@@ -28,6 +28,7 @@ let testContext: ServerContext | null = null;
 
 function resolveDbUrl(): string {
   return (
+    process.env.VPS_SQLD_URL?.trim() ||
     process.env.TURSO_DATABASE_URL?.trim() ||
     process.env.LIBSQL_URL?.trim() ||
     ""
@@ -36,6 +37,7 @@ function resolveDbUrl(): string {
 
 function resolveDbAuthToken(): string | undefined {
   return (
+    process.env.VPS_SQLD_AUTH_TOKEN?.trim() ||
     process.env.TURSO_AUTH_TOKEN?.trim() ||
     process.env.LIBSQL_AUTH_TOKEN?.trim() ||
     undefined

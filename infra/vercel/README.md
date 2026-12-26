@@ -4,7 +4,7 @@ This document defines the deployment security posture for `apps/web` (`agent-wea
 
 - **Production URL:** `https://agent-wealth.vercel.app` (region `sin1`, project ID `prj_BA8qpFolGyylw0hvYwASimFQ1CF9`)
 - **Env Settings Dashboard:** `https://vercel.com/nam-nguyens-projects-15c24fdf/agent-wealth/settings/environment-variables`
-- **Local Env Helper:** Copy `infra/vercel/env.vercel.template` to `.env.vercel.local` (gitignored), fill real secrets, then run `./infra/vercel/sync-vercel-env.sh`.
+- **Local Env Helper:** Fill `.env.local` (copied from `.env.example`, gitignored), then run `./infra/vercel/sync-vercel-env.sh`.
 
 ## Required Secret Environment Variables
 

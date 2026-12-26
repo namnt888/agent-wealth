@@ -16,6 +16,8 @@ import { isDbConfigured, resetServerContextForTesting } from "./db";
 import { verifyTelegramWebhook } from "./webhookAuth";
 
 const ENV_KEYS = [
+  "VPS_SQLD_URL",
+  "VPS_SQLD_AUTH_TOKEN",
   "TURSO_DATABASE_URL",
   "TURSO_AUTH_TOKEN",
   "LIBSQL_URL",
@@ -48,8 +50,11 @@ describe("legacy env compatibility & 3-channel consolidation", () => {
     }
   });
 
-  it("recognizes TURSO_DATABASE_URL for isDbConfigured()", () => {
+  it("recognizes VPS_SQLD_URL and TURSO_DATABASE_URL for isDbConfigured()", () => {
     expect(isDbConfigured()).toBe(false);
+    process.env.VPS_SQLD_URL = "https://vps.example.invalid";
+    expect(isDbConfigured()).toBe(true);
+    delete process.env.VPS_SQLD_URL;
     process.env.TURSO_DATABASE_URL = "https://db.example.invalid";
     expect(isDbConfigured()).toBe(true);
   });
