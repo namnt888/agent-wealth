@@ -6,8 +6,20 @@ import {
   Lock,
   ShieldCheck,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { BridgeConfig } from "../types/finance";
+
+declare global {
+  interface Window {
+    Telegram?: {
+      WebApp?: {
+        initData?: string;
+        ready?: () => void;
+        expand?: () => void;
+      };
+    };
+  }
+}
 
 interface BridgeAuthGateProps {
   defaultUrl: string;
@@ -26,6 +38,36 @@ export function BridgeAuthGate({
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [miniAppChecking, setMiniAppChecking] = useState(false);
+
+  useEffect(() => {
+    const webApp = window.Telegram?.WebApp;
+    const initData = webApp?.initData?.trim();
+    if (!initData) return;
+
+    webApp?.ready?.();
+    webApp?.expand?.();
+    setMiniAppChecking(true);
+
+    void fetch("/api/v1/auth/telegram-miniapp", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ initData }),
+    })
+      .then((res) => {
+        if (res.ok) {
+          window.location.reload();
+        } else {
+          setLocalError("Không thể tự đăng nhập Telegram Mini App.");
+        }
+      })
+      .catch(() => {
+        setLocalError("Lỗi mạng khi xác thực Telegram Mini App.");
+      })
+      .finally(() => {
+        setMiniAppChecking(false);
+      });
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -132,11 +174,17 @@ export function BridgeAuthGate({
           <button
             type="submit"
             data-testid="btn-auth-unlock"
-            disabled={isSyncing}
+            disabled={isSyncing || miniAppChecking}
             className="w-full h-10 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 disabled:opacity-60 transition-opacity inline-flex items-center justify-center gap-2"
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>{isSyncing ? "Đang xác thực..." : "Mở khóa Live DB"}</span>
+            <span>
+              {miniAppChecking
+                ? "Đang xác thực Telegram..."
+                : isSyncing
+                  ? "Đang xác thực..."
+                  : "Mở khóa Live DB"}
+            </span>
           </button>
         </form>
 

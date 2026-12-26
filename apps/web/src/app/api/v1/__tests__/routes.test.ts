@@ -366,7 +366,7 @@ describe("Next.js API gateway routes & E2E invariants", () => {
       }),
     );
     const listJson = await listRes.json();
-    expect(listJson.result.tools).toHaveLength(10);
+    expect(listJson.result.tools).toHaveLength(15);
 
     // MCP: read token cannot call submitTxn
     const mcpWriteBlocked = await mcpPost(

@@ -1,21 +1,26 @@
 # Agent MCP Configuration (Zero Raw SQL, Zero Shell Exec)
 
-Finance agents MUST connect **only** through the typed `agent-wealth` MCP server (10 domain tools). Disable shell `exec` / Bash / raw SQL tools on every finance agent profile.
+Finance agents MUST connect **only** through the typed `agent-wealth` MCP server (15 domain tools). Disable shell `exec` / Bash / raw SQL tools on every finance agent profile.
 
-## Allowed Domain Tools (Strictly 10)
+## Allowed Domain Tools (Strictly 15)
 
-| Tool            | Scope   | Purpose                                                             |
-| --------------- | ------- | ------------------------------------------------------------------- |
-| `getBalances`   | `read`  | Query account & card balances from `v_account_available_balance`.   |
-| `auditBalances` | `read`  | Reconcile user-supplied real amounts (`delta = real - db`).         |
-| `getDebts`      | `read`  | Person cycle debts including cashback share total.                  |
-| `getCashback`   | `read`  | Card cycle cashback cap, spend, and remaining budget.               |
-| `resolveAlias`  | `read`  | Resolve exact abbreviations across accounts/people.                 |
-| `submitTxn`     | `write` | Append posted integer-VND transaction with idempotency.             |
-| `updateTxn`     | `write` | Update txn while enforcing locks & 0-cashback cancel/refund.        |
-| `deleteTxn`     | `write` | Delete txn & clear cashback entries (respects locks).               |
-| `confirmRefund` | `write` | Insert `Refund` income txn, mark original refunded, return 2 UUIDs. |
-| `setAlias`      | `write` | Persist confirmed account/person abbreviation alias.                |
+| Tool               | Scope   | Purpose                                                             |
+| ------------------ | ------- | ------------------------------------------------------------------- |
+| `getBalances`      | `read`  | Query account & card balances from `v_account_available_balance`.   |
+| `auditBalances`    | `read`  | Reconcile user-supplied real amounts (`delta = real - db`).         |
+| `getDebts`         | `read`  | Person cycle debts including cashback share total.                  |
+| `getCashback`      | `read`  | Card cycle cashback cap, spend, and remaining budget.               |
+| `listTxns`         | `read`  | List recent enriched transactions with structured filters.          |
+| `listAliases`      | `read`  | List all learned abbreviations in `agent_aliases`.                  |
+| `getAutopayCycles` | `read`  | List pending credit card Auto-Pay cycles by month/cluster.          |
+| `getMemory`        | `read`  | Read persistent agent lessons from `agent_memories`.                |
+| `resolveAlias`     | `read`  | Resolve exact abbreviations across accounts/people.                 |
+| `submitTxn`        | `write` | Append posted integer-VND transaction with idempotency.             |
+| `updateTxn`        | `write` | Update txn while enforcing locks & 0-cashback cancel/refund.        |
+| `deleteTxn`        | `write` | Delete txn & clear cashback entries (respects locks).               |
+| `confirmRefund`    | `write` | Insert `Refund` income txn, mark original refunded, return 2 UUIDs. |
+| `setAlias`         | `write` | Persist confirmed account/person abbreviation alias.                |
+| `setMemory`        | `write` | Save durable agent lesson or preference in `agent_memories`.        |
 
 No `sql`, `executeSql`, `bash`, or `exec` tools exist on either transport.
 

@@ -1,0 +1,70 @@
+export function getDiscordChannels() {
+  return {
+    txn: process.env.DISCORD_CHANNEL_TXN_ID?.trim() || null,
+    txnLedger: process.env.DISCORD_CHANNEL_TXN_LEDGER_ID?.trim() || null,
+    alerts: process.env.DISCORD_CHANNEL_ALERTS_ID?.trim() || null,
+    batch: process.env.DISCORD_CHANNEL_BATCH_ID?.trim() || null,
+    butler: process.env.DISCORD_CHANNEL_BUTLER_ID?.trim() || null,
+    recurring: process.env.DISCORD_CHANNEL_RECURRING_ID?.trim() || null,
+    wealth: process.env.DISCORD_CHANNEL_WEALTH_ID?.trim() || null,
+    insurance: process.env.DISCORD_CHANNEL_INSURANCE_ID?.trim() || null,
+    tasks: process.env.DISCORD_CHANNEL_TASKS_ID?.trim() || null,
+  };
+}
+
+export function getDiscordWebhooks() {
+  return {
+    submitUrl: process.env.DISCORD_SUBMIT_WEBHOOK_URL?.trim() || null,
+    tasksUrl: process.env.DISCORD_TASKS_WEBHOOK_URL?.trim() || null,
+  };
+}
+
+export function getTelegramTopics() {
+  return {
+    agent: process.env.TELEGRAM_TOPIC_AGENT_ID?.trim() || null,
+    alerts: process.env.TELEGRAM_TOPIC_ALERTS_ID?.trim() || null,
+    butler: process.env.TELEGRAM_TOPIC_BUTLER_ID?.trim() || null,
+    insurance: process.env.TELEGRAM_TOPIC_INSURANCE_ID?.trim() || null,
+    ledger: process.env.TELEGRAM_TOPIC_LEDGER_ID?.trim() || null,
+    recurring: process.env.TELEGRAM_TOPIC_RECURRING_ID?.trim() || null,
+    txn: process.env.TELEGRAM_TOPIC_TXN_ID?.trim() || null,
+    wealth: process.env.TELEGRAM_TOPIC_WEALTH_ID?.trim() || null,
+  };
+}
+
+export function getTelegramAllowedIds(): Set<string> {
+  const rawList = [
+    process.env.TELEGRAM_ALLOWED_CHAT_IDS ?? "",
+    process.env.TELEGRAM_CHAT_ID ?? "",
+    process.env.TELEGRAM_OWNER_USER_ID ?? "",
+  ]
+    .join(",")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set(rawList);
+}
+
+export function isTelegramChatAllowed(
+  chatId: string | number | null,
+  userId?: string | number | null,
+): boolean {
+  const allowed = getTelegramAllowedIds();
+  if (allowed.size === 0) {
+    return true;
+  }
+  if (chatId !== null && allowed.has(String(chatId))) {
+    return true;
+  }
+  if (userId !== null && userId !== undefined && allowed.has(String(userId))) {
+    return true;
+  }
+  return false;
+}
+
+export function getTelegramMiniAppUrl(): string {
+  return (
+    process.env.TELEGRAM_MINIAPP_URL?.trim() ||
+    "https://agent-wealth.vercel.app"
+  );
+}

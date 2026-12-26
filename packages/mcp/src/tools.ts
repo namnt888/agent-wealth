@@ -2,8 +2,12 @@ import {
   AuditBalancesInputSchema,
   ConfirmRefundInputSchema,
   DeleteTxnInputSchema,
+  GetAutopayCyclesInputSchema,
+  GetMemoryInputSchema,
+  ListTxnsInputSchema,
   ResolveAliasInputSchema,
   SetAliasInputSchema,
+  SetMemoryInputSchema,
   SubmitTxnInputSchema,
   UpdateTxnInputSchema,
 } from "@agent-wealth/domain";
@@ -16,12 +20,17 @@ export const McpToolNameSchema = z.enum([
   "auditBalances",
   "getDebts",
   "getCashback",
+  "listTxns",
+  "listAliases",
+  "getAutopayCycles",
+  "getMemory",
+  "resolveAlias",
   "submitTxn",
   "updateTxn",
   "deleteTxn",
   "confirmRefund",
-  "resolveAlias",
   "setAlias",
+  "setMemory",
 ]);
 
 export type McpToolName = z.infer<typeof McpToolNameSchema>;
@@ -98,6 +107,30 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
     GetCashbackToolInputSchema,
   ),
   defineTool(
+    "listTxns",
+    "List recent enriched transactions filtered by account, person, type, shop, keyword, or date range.",
+    true,
+    ListTxnsInputSchema,
+  ),
+  defineTool(
+    "listAliases",
+    "List all learned account and person abbreviations stored in agent_aliases.",
+    true,
+    z.object({}),
+  ),
+  defineTool(
+    "getAutopayCycles",
+    "List pending credit card Auto-Pay cycles filtered by cycleMonth (YYYY-MM) or clusterName.",
+    true,
+    GetAutopayCyclesInputSchema,
+  ),
+  defineTool(
+    "getMemory",
+    "Read persistent agent memory entries from agent_memories by scope and optional key.",
+    true,
+    GetMemoryInputSchema,
+  ),
+  defineTool(
     "resolveAlias",
     "Resolve an account or person abbreviation across agent_aliases and normalized Vietnamese prefix matching.",
     true,
@@ -132,6 +165,12 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
     "Persist a confirmed abbreviation alias pointing to an active account or person.",
     false,
     SetAliasInputSchema,
+  ),
+  defineTool(
+    "setMemory",
+    "Persist a durable agent lesson or preference in agent_memories.",
+    false,
+    SetMemoryInputSchema,
   ),
 ] as const;
 

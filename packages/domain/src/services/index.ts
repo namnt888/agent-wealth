@@ -4,9 +4,12 @@ import { auditBalances } from "./auditBalances";
 import { buildViewsBootstrap } from "./buildViewsBootstrap";
 import { confirmRefund } from "./confirmRefund";
 import { deleteTxn } from "./deleteTxn";
+import { getAutopayCycles } from "./getAutopayCycles";
 import { getBalances } from "./getBalances";
 import { getCashback } from "./getCashback";
 import { getDebts } from "./getDebts";
+import { listTxns } from "./listTxns";
+import { getMemory, setMemory } from "./memory";
 import { submitTxn } from "./submitTxn";
 import { updateTxn } from "./updateTxn";
 
@@ -20,6 +23,14 @@ export function createFinanceServices(repos: Repositories) {
       getDebts(repos, input),
     getCashback: (input?: Parameters<typeof getCashback>[1]) =>
       getCashback(repos, input),
+    listTxns: (input?: Parameters<typeof listTxns>[1]) =>
+      listTxns(repos, input),
+    getAutopayCycles: (input?: Parameters<typeof getAutopayCycles>[1]) =>
+      getAutopayCycles(repos, input),
+    getMemory: (input?: Parameters<typeof getMemory>[1]) =>
+      getMemory(repos, input),
+    setMemory: (input: Parameters<typeof setMemory>[1]) =>
+      setMemory(repos, input),
     submitTxn: (input: Parameters<typeof submitTxn>[1]) =>
       submitTxn(repos, input),
     updateTxn: (input: Parameters<typeof updateTxn>[1]) =>
@@ -42,9 +53,12 @@ export * from "./auditBalances";
 export * from "./buildViewsBootstrap";
 export * from "./confirmRefund";
 export * from "./deleteTxn";
+export * from "./getAutopayCycles";
 export * from "./getBalances";
 export * from "./getCashback";
 export * from "./getDebts";
 export * from "./helpers";
+export * from "./listTxns";
+export * from "./memory";
 export * from "./submitTxn";
 export * from "./updateTxn";

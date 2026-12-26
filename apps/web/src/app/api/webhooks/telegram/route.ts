@@ -1,5 +1,9 @@
 import { handleNaturalLanguageCommand } from "@agent-wealth/llm";
 import { z } from "zod";
+import {
+  getTelegramMiniAppUrl,
+  isTelegramChatAllowed,
+} from "../../../../lib/chatChannels";
 import { formatCommandReply } from "../../../../lib/chatReply";
 import { getServerContext } from "../../../../lib/db";
 import {
@@ -23,9 +27,11 @@ const TelegramUpdateSchema = z.object({
   message: z
     .object({
       message_id: z.number().int().optional(),
+      message_thread_id: z.number().int().optional(),
       date: z.number().int().optional(),
       text: z.string().optional(),
       caption: z.string().optional(),
+      from: z.object({ id: z.union([z.number(), z.string()]) }).optional(),
       chat: z.object({
         id: z.union([z.number(), z.string()]),
       }),
@@ -109,12 +115,24 @@ export async function POST(request: Request) {
       update.message?.chat.id ??
       update.callback_query?.message?.chat.id ??
       null;
+    const fromUserId = update.message?.from?.id ?? null;
+    const threadId = update.message?.message_thread_id ?? null;
+
+    if (!isTelegramChatAllowed(chatId, fromUserId)) {
+      return jsonError("FORBIDDEN", "Telegram chat is not allowlisted", {
+        requestId,
+        status: 403,
+        headers: rlHeaders,
+      });
+    }
+
     const text = (update.message?.text ?? update.message?.caption ?? "").trim();
 
     if (!text) {
       const ackPayload = {
         updateId: update.update_id,
         chatId,
+        threadId,
         reply: "OK",
         idempotentReplay: false,
       };
@@ -127,12 +145,41 @@ export async function POST(request: Request) {
       return jsonOk(ackPayload, { requestId, headers: rlHeaders });
     }
 
+    if (text === "/app" || text === "/miniapp") {
+      const miniAppUrl = getTelegramMiniAppUrl();
+      const appPayload = {
+        updateId: update.update_id,
+        chatId,
+        threadId,
+        reply: `Mở Finance OS Mini App tại: ${miniAppUrl}`,
+        replyMarkup: {
+          inline_keyboard: [
+            [
+              {
+                text: "Mở Finance OS Mini App",
+                web_app: { url: miniAppUrl },
+              },
+            ],
+          ],
+        },
+        idempotentReplay: false,
+      };
+      await db.repos.transactions.saveIdempotency({
+        operation: OPERATION,
+        idempotencyKey: dedupeKey,
+        state: "completed",
+        responseJson: JSON.stringify(appPayload),
+      });
+      return jsonOk(appPayload, { requestId, headers: rlHeaders });
+    }
+
     if (text === "/start" || text === "/help") {
       const helpPayload = {
         updateId: update.update_id,
         chatId,
+        threadId,
         reply:
-          "Finance OS Bot sẵn sàng. Hỏi số dư, công nợ, cashback hoặc nhập giao dịch để xem preview trước khi ghi.",
+          "Finance OS Bot sẵn sàng. Hỏi số dư, công nợ, cashback, /app mở Mini App hoặc nhập giao dịch để xem preview.",
         idempotentReplay: false,
       };
       await db.repos.transactions.saveIdempotency({
@@ -158,6 +205,7 @@ export async function POST(request: Request) {
     const payload = {
       updateId: update.update_id,
       chatId,
+      threadId,
       reply,
       commandResult,
       idempotentReplay: false,

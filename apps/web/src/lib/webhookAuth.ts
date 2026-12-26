@@ -67,8 +67,11 @@ export function verifyTelegramWebhook(
   rawBody: string,
   options: { nowMs?: number } = {},
 ): WebhookAuthResult {
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? "";
-  if (!secret) {
+  const secrets = [
+    process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? "",
+    process.env.TELEGRAM_WEBHOOK_SECRET_PREVIOUS?.trim() ?? "",
+  ].filter(Boolean);
+  if (secrets.length === 0) {
     return {
       ok: false,
       status: 401,
@@ -92,7 +95,10 @@ export function verifyTelegramWebhook(
   const secretHeader = request.headers
     .get("x-telegram-bot-api-secret-token")
     ?.trim();
-  if (secretHeader && safeStringEquals(secretHeader, secret)) {
+  if (
+    secretHeader &&
+    secrets.some((secret) => safeStringEquals(secretHeader, secret))
+  ) {
     return { ok: true };
   }
 
@@ -101,10 +107,13 @@ export function verifyTelegramWebhook(
     const providedHex = signatureHeader.startsWith("sha256=")
       ? signatureHeader.slice(7)
       : signatureHeader;
-    const expectedHex = createHmac("sha256", secret)
-      .update(`${timestampHeader}.${rawBody}`, "utf8")
-      .digest("hex");
-    if (safeStringEquals(providedHex.toLowerCase(), expectedHex)) {
+    const matched = secrets.some((secret) => {
+      const expectedHex = createHmac("sha256", secret)
+        .update(`${timestampHeader}.${rawBody}`, "utf8")
+        .digest("hex");
+      return safeStringEquals(providedHex.toLowerCase(), expectedHex);
+    });
+    if (matched) {
       return { ok: true };
     }
   }

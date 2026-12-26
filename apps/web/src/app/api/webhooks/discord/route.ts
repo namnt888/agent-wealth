@@ -29,6 +29,7 @@ const DiscordOptionSchema = z.object({
 const DiscordInteractionSchema = z.object({
   id: z.string().min(1),
   type: z.number().int(),
+  channel_id: z.string().optional(),
   data: z
     .object({
       name: z.string().optional(),
@@ -62,6 +63,24 @@ function commandToPrompt(
   if (normalized === "cashback") {
     const card = byName.get("card") ?? byName.get("account") ?? "";
     return card ? `cashback ${card}` : "cashback";
+  }
+  if (normalized === "autopay") {
+    const cycle = byName.get("cycle") ?? "";
+    const cluster = byName.get("cluster") ?? "";
+    return `autopay ${cycle} ${cluster}`.trim();
+  }
+  if (normalized === "txns") {
+    const account = byName.get("account") ?? "";
+    return account ? `giao dịch gần đây ${account}` : "giao dịch gần đây";
+  }
+  if (normalized === "butler") {
+    return byName.get("prompt") ?? "tổng quan tài chính tháng này";
+  }
+  if (normalized === "wealth") {
+    return byName.get("prompt") ?? "số dư đầu tư vàng";
+  }
+  if (normalized === "insurance") {
+    return byName.get("prompt") ?? "danh sách bảo hiểm";
   }
   if (normalized === "ask" || normalized === "txn") {
     return byName.get("prompt") ?? byName.get("text") ?? "";

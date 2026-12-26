@@ -220,6 +220,20 @@ async function invokeDomainTool(
       return services.getCashback(
         args as Parameters<FinanceServices["getCashback"]>[0],
       );
+    case "listTxns":
+      return services.listTxns(
+        args as Parameters<FinanceServices["listTxns"]>[0],
+      );
+    case "listAliases":
+      return services.listAliases();
+    case "getAutopayCycles":
+      return services.getAutopayCycles(
+        args as Parameters<FinanceServices["getAutopayCycles"]>[0],
+      );
+    case "getMemory":
+      return services.getMemory(
+        args as Parameters<FinanceServices["getMemory"]>[0],
+      );
     case "resolveAlias":
       return services.resolveAlias(
         args as Parameters<FinanceServices["resolveAlias"]>[0],
@@ -243,6 +257,10 @@ async function invokeDomainTool(
     case "setAlias":
       return services.setAlias(
         args as Parameters<FinanceServices["setAlias"]>[0],
+      );
+    case "setMemory":
+      return services.setMemory(
+        args as Parameters<FinanceServices["setMemory"]>[0],
       );
   }
 }

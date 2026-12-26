@@ -33,10 +33,10 @@ async function seedMcpEnv() {
 }
 
 describe("packages/mcp server", () => {
-  it("exposes strictly 10 domain tools and rejects raw SQL / shell tools", async () => {
+  it("exposes strictly 15 domain tools and rejects raw SQL / shell tools", async () => {
     const { db, services } = await seedMcpEnv();
     try {
-      expect(MCP_TOOL_DEFINITIONS).toHaveLength(10);
+      expect(MCP_TOOL_DEFINITIONS).toHaveLength(15);
 
       const init = await handleMcpJsonRpc(
         services,
@@ -70,19 +70,100 @@ describe("packages/mcp server", () => {
       expect(listed).not.toBeNull();
       const tools = (listed?.result as { tools: Array<{ name: string }> })
         ?.tools;
-      expect(tools).toHaveLength(10);
+      expect(tools).toHaveLength(15);
       expect(tools?.map((t) => t.name)).toEqual([
         "getBalances",
         "auditBalances",
         "getDebts",
         "getCashback",
+        "listTxns",
+        "listAliases",
+        "getAutopayCycles",
+        "getMemory",
         "resolveAlias",
         "submitTxn",
         "updateTxn",
         "deleteTxn",
         "confirmRefund",
         "setAlias",
+        "setMemory",
       ]);
+
+      const memWrite = await handleMcpJsonRpc(
+        services,
+        {
+          jsonrpc: "2.0",
+          id: "mem-w",
+          method: "tools/call",
+          params: {
+            name: "setMemory",
+            arguments: {
+              scope: "openclaw",
+              key: "rule_test",
+              content: "Always ask when ambiguous",
+            },
+          },
+        },
+        { scope: "write" },
+      );
+      expect(memWrite?.error).toBeUndefined();
+
+      const memRead = await handleMcpJsonRpc(
+        services,
+        {
+          jsonrpc: "2.0",
+          id: "mem-r",
+          method: "tools/call",
+          params: {
+            name: "getMemory",
+            arguments: { scope: "openclaw", key: "rule_test" },
+          },
+        },
+        { scope: "read" },
+      );
+      expect(
+        (
+          memRead?.result as {
+            structuredContent?: { count?: number };
+          }
+        )?.structuredContent?.count,
+      ).toBe(1);
+
+      const aliasesRead = await handleMcpJsonRpc(
+        services,
+        {
+          jsonrpc: "2.0",
+          id: "aliases",
+          method: "tools/call",
+          params: { name: "listAliases", arguments: {} },
+        },
+        { scope: "read" },
+      );
+      expect(aliasesRead?.error).toBeUndefined();
+
+      const txnsRead = await handleMcpJsonRpc(
+        services,
+        {
+          jsonrpc: "2.0",
+          id: "txns",
+          method: "tools/call",
+          params: { name: "listTxns", arguments: { limit: 10 } },
+        },
+        { scope: "read" },
+      );
+      expect(txnsRead?.error).toBeUndefined();
+
+      const autopayRead = await handleMcpJsonRpc(
+        services,
+        {
+          jsonrpc: "2.0",
+          id: "autopay",
+          method: "tools/call",
+          params: { name: "getAutopayCycles", arguments: {} },
+        },
+        { scope: "read" },
+      );
+      expect(autopayRead?.error).toBeUndefined();
 
       for (const badTool of ["sql", "exec", "shell", "run_sql", "bash"]) {
         const res = await handleMcpJsonRpc(
