@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   authenticateToken,
@@ -8,9 +9,11 @@ import {
   getDiscordChannels,
   getTelegramAllowedIds,
   getTelegramBotToken,
+  getTelegramMiniAppUrl,
   getTelegramTopics,
 } from "./chatChannels";
 import { isDbConfigured, resetServerContextForTesting } from "./db";
+import { verifyTelegramWebhook } from "./webhookAuth";
 
 const ENV_KEYS = [
   "TURSO_DATABASE_URL",
@@ -32,6 +35,9 @@ const ENV_KEYS = [
   "TELEGRAM_TOPIC_TXN_ID",
   "TELEGRAM_TOPIC_ALERTS_ID",
   "TELEGRAM_TOPIC_TASKS_ID",
+  "TELEGRAM_WEBHOOK_SECRET",
+  "TELEGRAM_MINIAPP_URL",
+  "VERCEL_PROJECT_PRODUCTION_URL",
 ] as const;
 
 describe("legacy env compatibility & 3-channel consolidation", () => {
@@ -87,5 +93,26 @@ describe("legacy env compatibility & 3-channel consolidation", () => {
     expect(getTelegramTopics().agent).toBe("99");
     expect(getTelegramTopics().alerts).toBe("20");
     expect(getTelegramTopics().tasks).toBe("30");
+  });
+
+  it("reuses BRIDGE_API_TOKEN for Telegram webhook and auto-resolves Mini App URL from Vercel", () => {
+    process.env.BRIDGE_API_TOKEN = "shared-bridge-secret";
+    const body = "{}";
+    const ts = String(Math.floor(Date.now() / 1000));
+    const sig = createHmac("sha256", "shared-bridge-secret")
+      .update(`${ts}.${body}`)
+      .digest("hex");
+    const req = new Request("https://example.com/api/webhooks/telegram", {
+      method: "POST",
+      headers: {
+        "x-webhook-timestamp": ts,
+        "x-webhook-signature": `sha256=${sig}`,
+      },
+      body,
+    });
+    expect(verifyTelegramWebhook(req, body).ok).toBe(true);
+
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "custom-finance.vercel.app";
+    expect(getTelegramMiniAppUrl()).toBe("https://custom-finance.vercel.app");
   });
 });

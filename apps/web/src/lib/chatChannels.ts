@@ -91,8 +91,11 @@ export function isTelegramChatAllowed(
 }
 
 export function getTelegramMiniAppUrl(): string {
-  return (
-    process.env.TELEGRAM_MINIAPP_URL?.trim() ||
-    "https://agent-wealth.vercel.app"
-  );
+  const explicit = process.env.TELEGRAM_MINIAPP_URL?.trim();
+  if (explicit) return explicit;
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) {
+    return vercelProd.startsWith("http") ? vercelProd : `https://${vercelProd}`;
+  }
+  return "https://agent-wealth.vercel.app";
 }

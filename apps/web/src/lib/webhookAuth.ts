@@ -67,16 +67,21 @@ export function verifyTelegramWebhook(
   rawBody: string,
   options: { nowMs?: number } = {},
 ): WebhookAuthResult {
-  const secrets = [
+  const explicitSecrets = [
     process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? "",
     process.env.TELEGRAM_WEBHOOK_SECRET_PREVIOUS?.trim() ?? "",
   ].filter(Boolean);
+  const secrets =
+    explicitSecrets.length > 0
+      ? explicitSecrets
+      : [process.env.BRIDGE_API_TOKEN?.trim() ?? ""].filter(Boolean);
   if (secrets.length === 0) {
     return {
       ok: false,
       status: 401,
       code: "UNAUTHORIZED",
-      message: "TELEGRAM_WEBHOOK_SECRET is not configured",
+      message:
+        "TELEGRAM_WEBHOOK_SECRET (or BRIDGE_API_TOKEN) is not configured",
     };
   }
 

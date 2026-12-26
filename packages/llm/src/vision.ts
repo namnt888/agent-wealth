@@ -101,17 +101,25 @@ export interface ExtractOcrOptions {
 export async function extractOcrDraftFromImage(
   options: ExtractOcrOptions,
 ): Promise<OcrDraft> {
-  const apiUrl = (options.apiUrl ?? process.env.VISION_API_URL ?? "").trim();
+  const apiUrl = (
+    options.apiUrl !== undefined
+      ? options.apiUrl
+      : (process.env.AI_BASE_URL ??
+        process.env.VISION_API_URL ??
+        "https://integrate.api.nvidia.com/v1/chat/completions")
+  ).trim();
   const apiKey = (
     options.apiKey ??
+    process.env.AI_API_KEY ??
     process.env.VISION_API_KEY ??
     process.env.LLM_API_KEY ??
     ""
   ).trim();
   const model = (
     options.model ??
+    process.env.AI_MODEL ??
     process.env.VISION_MODEL ??
-    "gpt-4o-mini"
+    "nvidia/nemotron-3.5-super-vl-120b-a12b"
   ).trim();
 
   if (!apiUrl || !apiKey) {

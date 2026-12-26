@@ -121,4 +121,88 @@ describe("vision OCR draft helpers", () => {
     expect(draft.merchant).toBe("Highlands Coffee");
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
+
+  it("uses unified AI_API_KEY with default NVIDIA NIM multimodal endpoint and model", async () => {
+    process.env.AI_API_KEY = "nvapi-test-key";
+    let calledUrl = "";
+    let calledModel = "";
+    const mockFetch = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        calledUrl = String(url);
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+          model?: string;
+        };
+        calledModel = parsed.model ?? "";
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    amount: 50000,
+                    direction: "expense",
+                    confidence: 0.9,
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    );
+
+    try {
+      await extractOcrDraftFromImage({
+        imageBase64: "AAAA",
+        mimeType: "image/png",
+        fetchImpl: mockFetch,
+      });
+      expect(calledUrl).toBe(
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+      );
+      expect(calledModel).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
+    } finally {
+      delete process.env.AI_API_KEY;
+    }
+  });
+
+  it("uses unified AI_API_KEY with default NVIDIA NIM multimodal endpoint and model", async () => {
+    process.env.AI_API_KEY = "nvapi-test-key";
+    let calledUrl = "";
+    let calledModel = "";
+    const mockFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calledUrl = String(url);
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+      calledModel = parsed.model ?? "";
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  amount: 50000,
+                  direction: "expense",
+                  confidence: 0.9,
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+
+    try {
+      await extractOcrDraftFromImage({
+        imageBase64: "AAAA",
+        mimeType: "image/png",
+        fetchImpl: mockFetch,
+      });
+      expect(calledUrl).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
+      expect(calledModel).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
+    } finally {
+      delete process.env.AI_API_KEY;
+    }
+  });
 });

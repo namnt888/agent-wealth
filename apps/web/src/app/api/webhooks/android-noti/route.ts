@@ -45,11 +45,15 @@ function verifyAndroidNotiHmac(
   request: Request,
   rawBody: string,
 ): { ok: true } | { ok: false; message: string } {
-  const secret = process.env.ANDROID_NOTI_WEBHOOK_SECRET?.trim() ?? "";
+  const secret =
+    process.env.ANDROID_NOTI_WEBHOOK_SECRET?.trim() ||
+    process.env.BRIDGE_API_TOKEN?.trim() ||
+    "";
   if (!secret) {
     return {
       ok: false,
-      message: "ANDROID_NOTI_WEBHOOK_SECRET is not configured",
+      message:
+        "ANDROID_NOTI_WEBHOOK_SECRET (or BRIDGE_API_TOKEN) is not configured",
     };
   }
 
