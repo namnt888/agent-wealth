@@ -36,6 +36,10 @@ ALLOWED_KEYS=(
   AI_API_KEY
   AI_BASE_URL
   AI_MODEL
+  # Optional multi-provider Vision/AI backups
+  GEMINI_API_KEY
+  GROQ_API_KEY
+  OPENROUTER_API_KEY
   # Optional overrides
   API_READ_TOKEN
   SESSION_SECRET

@@ -98,43 +98,117 @@ export interface ExtractOcrOptions {
   model?: string;
 }
 
-export async function extractOcrDraftFromImage(
-  options: ExtractOcrOptions,
-): Promise<OcrDraft> {
-  const apiUrl = (
-    options.apiUrl !== undefined
-      ? options.apiUrl
-      : (process.env.AI_BASE_URL ??
-        process.env.VISION_API_URL ??
-        "https://integrate.api.nvidia.com/v1/chat/completions")
-  ).trim();
-  const apiKey = (
-    options.apiKey ??
+export interface VisionProviderConfig {
+  name: string;
+  apiUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+export function resolveVisionProviders(
+  options: Pick<ExtractOcrOptions, "apiUrl" | "apiKey" | "model"> = {},
+): VisionProviderConfig[] {
+  // Explicit direct override mode (used in unit tests and custom callers).
+  if (
+    options.apiUrl !== undefined ||
+    options.apiKey !== undefined ||
+    options.model !== undefined
+  ) {
+    const apiUrl = (
+      options.apiUrl !== undefined
+        ? options.apiUrl
+        : (process.env.AI_BASE_URL ??
+          process.env.VISION_API_URL ??
+          "https://integrate.api.nvidia.com/v1/chat/completions")
+    ).trim();
+    const apiKey = (
+      options.apiKey !== undefined
+        ? options.apiKey
+        : (process.env.AI_API_KEY ??
+          process.env.VISION_API_KEY ??
+          process.env.LLM_API_KEY ??
+          "")
+    ).trim();
+    const model = (
+      options.model ??
+      process.env.AI_MODEL ??
+      process.env.VISION_MODEL ??
+      "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    ).trim();
+    return apiUrl && apiKey ? [{ name: "custom", apiUrl, apiKey, model }] : [];
+  }
+
+  const providers: VisionProviderConfig[] = [];
+  const primaryKey = (
     process.env.AI_API_KEY ??
     process.env.VISION_API_KEY ??
     process.env.LLM_API_KEY ??
     ""
   ).trim();
-  const model = (
-    options.model ??
-    process.env.AI_MODEL ??
-    process.env.VISION_MODEL ??
-    "nvidia/nemotron-3.5-super-vl-120b-a12b"
-  ).trim();
-
-  if (!apiUrl || !apiKey) {
-    throw new VisionUnconfiguredError();
+  if (primaryKey) {
+    providers.push({
+      name: "primary",
+      apiUrl: (
+        process.env.AI_BASE_URL ??
+        process.env.VISION_API_URL ??
+        "https://integrate.api.nvidia.com/v1/chat/completions"
+      ).trim(),
+      apiKey: primaryKey,
+      model: (
+        process.env.AI_MODEL ??
+        process.env.VISION_MODEL ??
+        "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      ).trim(),
+    });
   }
 
-  const fetchFn = options.fetchImpl ?? fetch;
-  const response = await fetchFn(apiUrl, {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
+  if (geminiKey) {
+    providers.push({
+      name: "gemini",
+      apiUrl:
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      apiKey: geminiKey,
+      model: "gemini-2.5-flash",
+    });
+  }
+
+  const groqKey = process.env.GROQ_API_KEY?.trim() ?? "";
+  if (groqKey) {
+    providers.push({
+      name: "groq",
+      apiUrl: "https://api.groq.com/openai/v1/chat/completions",
+      apiKey: groqKey,
+      model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    });
+  }
+
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim() ?? "";
+  if (openRouterKey) {
+    providers.push({
+      name: "openrouter",
+      apiUrl: "https://openrouter.ai/api/v1/chat/completions",
+      apiKey: openRouterKey,
+      model: "nvidia/nemotron-nano-12b-v2-vl:free",
+    });
+  }
+
+  return providers;
+}
+
+async function callVisionProvider(
+  provider: VisionProviderConfig,
+  options: Pick<ExtractOcrOptions, "imageBase64" | "mimeType">,
+  fetchFn: typeof fetch,
+): Promise<OcrDraft> {
+  const response = await fetchFn(provider.apiUrl, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
+      authorization: `Bearer ${provider.apiKey}`,
     },
     body: JSON.stringify({
-      model,
+      model: provider.model,
       response_format: { type: "json_object" },
       messages: [
         {
@@ -158,7 +232,9 @@ export async function extractOcrDraftFromImage(
   });
 
   if (!response.ok) {
-    throw new Error(`Vision API failed with HTTP ${response.status}`);
+    throw new Error(
+      `Vision API (${provider.name}) failed with HTTP ${response.status}`,
+    );
   }
 
   const body = (await response.json()) as {
@@ -166,8 +242,31 @@ export async function extractOcrDraftFromImage(
   };
   const rawContent = body.choices?.[0]?.message?.content;
   if (!rawContent) {
-    throw new Error("Vision API returned empty content");
+    throw new Error(`Vision API (${provider.name}) returned empty content`);
   }
 
   return OcrDraftSchema.parse(JSON.parse(rawContent));
+}
+
+export async function extractOcrDraftFromImage(
+  options: ExtractOcrOptions,
+): Promise<OcrDraft> {
+  const providers = resolveVisionProviders(options);
+  if (providers.length === 0) {
+    throw new VisionUnconfiguredError();
+  }
+
+  const fetchFn = options.fetchImpl ?? fetch;
+  let lastError: unknown;
+  for (const provider of providers) {
+    try {
+      return await callVisionProvider(provider, options, fetchFn);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All Vision OCR providers failed");
 }

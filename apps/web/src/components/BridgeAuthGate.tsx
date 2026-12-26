@@ -136,7 +136,7 @@ export function BridgeAuthGate({
                 type={showToken ? "text" : "password"}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder="Nhập API_READ_TOKEN hoặc API_WRITE_TOKEN..."
+                placeholder="Nhập BRIDGE_API_TOKEN (hoặc API_READ_TOKEN)..."
                 autoComplete="current-password"
                 className="w-full h-10 pl-9 pr-10 rounded-md bg-light-surface border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-2 focus:ring-light-primary"
               />

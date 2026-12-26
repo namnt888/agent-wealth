@@ -1,6 +1,12 @@
-import { handleNaturalLanguageCommand } from "@agent-wealth/llm";
+import {
+  extractOcrDraftFromImage,
+  handleNaturalLanguageCommand,
+  matchInternalTransferByStk,
+  VisionUnconfiguredError,
+} from "@agent-wealth/llm";
 import { z } from "zod";
 import {
+  getTelegramBotToken,
   getTelegramMiniAppUrl,
   isTelegramChatAllowed,
 } from "../../../../lib/chatChannels";
@@ -31,6 +37,14 @@ const TelegramUpdateSchema = z.object({
       date: z.number().int().optional(),
       text: z.string().optional(),
       caption: z.string().optional(),
+      photo: z
+        .array(
+          z.object({
+            file_id: z.string().min(1),
+            file_size: z.number().int().optional(),
+          }),
+        )
+        .optional(),
       from: z.object({ id: z.union([z.number(), z.string()]) }).optional(),
       chat: z.object({
         id: z.union([z.number(), z.string()]),
@@ -127,6 +141,85 @@ export async function POST(request: Request) {
     }
 
     const text = (update.message?.text ?? update.message?.caption ?? "").trim();
+    const photos = update.message?.photo;
+
+    if (photos && photos.length > 0) {
+      const largest = photos[photos.length - 1];
+      const botToken = getTelegramBotToken();
+      let reply =
+        "Đã nhận ảnh nhưng chưa cấu hình TELEGRAM_FORUM_BOT_TOKEN để tải ảnh.";
+      let draftPayload: Record<string, unknown> | undefined;
+
+      if (botToken && largest) {
+        try {
+          const metaRes = await fetch(
+            `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(largest.file_id)}`,
+          );
+          const metaJson = (await metaRes.json()) as {
+            ok?: boolean;
+            result?: { file_path?: string; file_size?: number };
+          };
+          const filePath = metaJson.result?.file_path;
+          const fileSize = metaJson.result?.file_size ?? largest.file_size ?? 0;
+
+          if (!metaRes.ok || !metaJson.ok || !filePath) {
+            reply = "Không thể tải file ảnh từ Telegram.";
+          } else if (fileSize > 4 * 1024 * 1024) {
+            reply = "Ảnh vượt quá giới hạn 4 MB.";
+          } else {
+            const imgRes = await fetch(
+              `https://api.telegram.org/file/bot${botToken}/${filePath}`,
+            );
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            const mimeType = filePath.endsWith(".png")
+              ? "image/png"
+              : filePath.endsWith(".webp")
+                ? "image/webp"
+                : "image/jpeg";
+            const draft = await extractOcrDraftFromImage({
+              imageBase64: buf.toString("base64"),
+              mimeType,
+            });
+            const accounts = await db.repos.accounts.listActive();
+            const stk = matchInternalTransferByStk(draft, accounts);
+            const amountStr = `${new Intl.NumberFormat("vi-VN").format(draft.amount)} ₫`;
+            reply = [
+              `📄 Preview từ ảnh (chưa ghi DB):`,
+              `• Số tiền: ${amountStr} (${draft.direction})`,
+              draft.merchant ? `• Nơi chi: ${draft.merchant}` : null,
+              draft.occurredAt ? `• Ngày: ${draft.occurredAt}` : null,
+              stk.isInternalTransfer
+                ? `• Phát hiện chuyển nội bộ: ${stk.matchedSourceAccount?.name ?? "?"} → ${stk.matchedTargetAccount?.name ?? "?"}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join("\n");
+            draftPayload = { draft, stk, confirm: false };
+          }
+        } catch (err) {
+          reply =
+            err instanceof VisionUnconfiguredError
+              ? "Chưa cấu hình AI_API_KEY (hoặc backup GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY) để đọc ảnh."
+              : "Lỗi khi phân tích ảnh giao dịch.";
+        }
+      }
+
+      const photoResponse = {
+        updateId: update.update_id,
+        chatId,
+        threadId,
+        reply,
+        ...(draftPayload ? { ocrDraft: draftPayload } : {}),
+        idempotentReplay: false,
+      };
+      await db.repos.transactions.saveIdempotency({
+        operation: OPERATION,
+        idempotencyKey: dedupeKey,
+        state: "completed",
+        responseJson: JSON.stringify(photoResponse),
+      });
+      return jsonOk(photoResponse, { requestId, headers: rlHeaders });
+    }
 
     if (!text) {
       const ackPayload = {

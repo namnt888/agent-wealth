@@ -211,4 +211,50 @@ describe("vision OCR draft helpers", () => {
       delete process.env.AI_API_KEY;
     }
   });
+
+  it("falls back to GEMINI_API_KEY when primary provider fails with HTTP 429", async () => {
+    process.env.AI_API_KEY = "nvapi-rate-limited";
+    process.env.GEMINI_API_KEY = "gemini-backup-key";
+    const urls: string[] = [];
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url);
+      urls.push(target);
+      if (target.includes("nvidia.com")) {
+        return new Response("rate limited", { status: 429 });
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  amount: 120000,
+                  direction: "expense",
+                  merchant: "Shopee",
+                  confidence: 0.92,
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+
+    try {
+      const draft = await extractOcrDraftFromImage({
+        imageBase64: "AAAA",
+        mimeType: "image/jpeg",
+        fetchImpl: mockFetch,
+      });
+      expect(draft.amount).toBe(120000);
+      expect(draft.merchant).toBe("Shopee");
+      expect(urls).toHaveLength(2);
+      expect(urls[0]).toContain("nvidia.com");
+      expect(urls[1]).toContain("generativelanguage.googleapis.com");
+    } finally {
+      delete process.env.AI_API_KEY;
+      delete process.env.GEMINI_API_KEY;
+    }
+  });
 });
