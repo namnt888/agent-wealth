@@ -44,3 +44,14 @@ const { data, fromCache, badgeText } = await globalThis.FinanceOsApiClient.fetch
 - When offline or when the API returns a non-2xx status, `_views/api_client.js` returns the cached payload and prepends an amber badge:
   `Offline cache — <YYYY-MM-DD HH:mm:ss UTC>`.
 - If offline with no cached payload, it throws an explicit error instead of displaying fabricated numbers.
+
+## Standalone Repo Export (`export-vault.sh`)
+```bash
+# 1. Xem trước file sẽ copy (read-only)
+./infra/finance-os-vault/export-vault.sh --dry-run --target ../finance-os-vault
+
+# 2. Export thật & khởi tạo git repo riêng cho Mac/iPad sync
+./infra/finance-os-vault/export-vault.sh --target ../finance-os-vault
+cd ../finance-os-vault && git init && git add . && git commit -m "init: decoupled Obsidian vault"
+```
+Script tự động loại bỏ `*.py`, `neon_snapshot.json`, `_data/`, `.env*`, `*.db`, `*.sqlite*`, và `*.pdf`.
