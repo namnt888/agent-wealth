@@ -1,0 +1,21 @@
+# TASKS — M4-S4: Next.js PWA Frontend, Obsidian Vault & Playwright E2E
+
+- [x] Read constitution, roadmap, SPEC, and migration-copy rules
+- [x] `[P]` Create `PLAN.md` and `TASKS.md`
+- [x] `[P]` Add additive `people` list to `buildViewsBootstrap.ts`
+- [x] Add HMAC-SHA256 HttpOnly session cookie (`aw_session`) in `apps/web/src/lib/auth.ts`
+- [x] Create `/api/v1/auth/session` route (`GET`/`POST`/`DELETE`) and unit tests
+- [x] Expand `apps/web/src/proxy.ts` with CSP + security headers
+- [x] `[P]` Update `.env.example` with `SESSION_SECRET` placeholder
+- [x] Install `lucide-react`, `tailwindcss`, `postcss`, `autoprefixer` in `apps/web`
+- [x] Create `tailwind.config.ts`, `postcss.config.mjs`, `globals.css`, `manifest.json`, update `layout.tsx`
+- [x] Port preserved `finledger-web` components/styles/hooks/utils/types/data into `apps/web/src/`
+- [x] Replace `apps/web/src/app/page.tsx` with catch-all `apps/web/src/app/[[...slug]]/page.tsx` + `FinLedgerClientRoot.tsx`
+- [x] Rewire `apps/web/src/services/financeApi.ts` and `hooks/useFinanceData.ts` to `/api/v1/*`
+- [x] Update `BridgeAuthGate.tsx`, `BridgeSyncModal.tsx`, `ReceiptPanel.tsx`, `CardHeader.tsx`, `MobileView.tsx`, `SettingsView.tsx`
+- [x] Add `QuickAddModal.tsx` and `BalanceAuditModal.tsx` using existing design tokens
+- [x] Add unit tests in `apps/web/src/services/financeApi.test.ts`
+- [x] `[P]` Create `infra/finance-os-vault/_views/api_client.js`, `README.md`, and `apps/web/src/lib/vaultApiClient.test.ts`
+- [x] Create `tests/e2e/setup/start-e2e-server.mjs`, update `playwright.config.ts`, add `tests/e2e/finledger.spec.ts`
+- [x] Run `pnpm check`, `pnpm --filter @agent-wealth/web build`, and `pnpm test:e2e`
+- [x] Remove temp SQLite files, verify clean diff & zero Postgres syntax, commit on `feat/m4-web-fe-vault-playwright`

@@ -1,0 +1,9 @@
+{
+  "name": "FinLedger — Finance OS v2",
+  "short_name": "FinLedger",
+  "description": "Personal Finance & Credit Card Cashback Dashboard",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f8fa",
+  "theme_color": "#121315"
+}

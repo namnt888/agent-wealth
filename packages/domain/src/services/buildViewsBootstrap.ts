@@ -3,6 +3,7 @@ import type {
   CardAutopayCycleRow,
   CardCycleCashbackRow,
   PersonCycleDebtRow,
+  PersonRow,
   Repositories,
   TransactionEnrichedRow,
 } from "@agent-wealth/db";
@@ -17,6 +18,7 @@ export interface ViewsBootstrapPayload {
   generatedAt: string;
   dialect: "sqlite";
   accounts: AccountBalanceRow[];
+  people: PersonRow[];
   debts: PersonCycleDebtRow[];
   cashback: CardCycleCashbackRow[];
   pendingAutopay: CardAutopayCycleRow[];
@@ -27,9 +29,10 @@ export async function buildViewsBootstrap(
   repos: Repositories,
   options?: { recentLimit?: number },
 ): Promise<ViewsBootstrapPayload> {
-  const [accounts, debts, cashback, pendingAutopay, enriched] =
+  const [accounts, people, debts, cashback, pendingAutopay, enriched] =
     await Promise.all([
       repos.accounts.listBalances(),
+      repos.people.listActive(),
       repos.people.listCycleDebts(),
       repos.cashbackCycles.listCardCycleCashback(),
       repos.cardAutopayCycles.listPending(),
@@ -57,6 +60,7 @@ export async function buildViewsBootstrap(
     generatedAt: new Date().toISOString(),
     dialect: "sqlite",
     accounts,
+    people,
     debts,
     cashback,
     pendingAutopay,
